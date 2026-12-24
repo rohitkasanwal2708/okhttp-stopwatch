@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Points right; the filter row turns it to point down. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12.8244dp"
+    android:height="12.8244dp"
+    android:viewportWidth="12.8244"
+    android:viewportHeight="12.8244">
+    <path
+        android:pathData="M4.16794 1.60305L8.8542 6.28931L4.16794 10.975"
+        android:fillColor="#00000000"
+        android:strokeColor="#80000000"
+        android:strokeWidth="1.37405" />
+</vector>

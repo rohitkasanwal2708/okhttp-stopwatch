@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="httpstopwatch_tab_insights" translatable="false">Insights</string>
+    <string name="httpstopwatch_insights_time_title" translatable="false">Time spent in API calls</string>
+    <plurals name="httpstopwatch_insights_calls" translatable="false">
+        <item quantity="one">%1$d call</item>
+        <item quantity="other">%1$d calls</item>
+    </plurals>
+    <plurals name="httpstopwatch_insights_apis" translatable="false">
+        <item quantity="one">%1$d API</item>
+        <item quantity="other">%1$d APIs</item>
+    </plurals>
+    <string name="httpstopwatch_insights_slowest_title" translatable="false">Slowest APIs</string>
+    <string name="httpstopwatch_insights_slowest_note" translatable="false">The solid bar is the average, the light part ends at the slowest call.</string>
+    <string name="httpstopwatch_insights_failed_title" translatable="false">Failed calls</string>
+    <string name="httpstopwatch_insights_of_calls" translatable="false">%1$d of %2$d</string>
+    <string name="httpstopwatch_insights_times" translatable="false">×%1$d</string>
+    <string name="httpstopwatch_insights_connections_title" translatable="false">Connections</string>
+    <string name="httpstopwatch_insights_reused" translatable="false">Calls on a reused connection</string>
+    <string name="httpstopwatch_insights_new_connection" translatable="false">A new connection costs</string>
+    <string name="httpstopwatch_insights_connections_note" translatable="false">A reused connection skips DNS, connect and TLS. The cost is their average over the calls that opened one.</string>
+    <string name="httpstopwatch_insights_data_title" translatable="false">Data</string>
+    <string name="httpstopwatch_insights_downloaded" translatable="false">Downloaded</string>
+    <string name="httpstopwatch_insights_largest" translatable="false">Largest: %1$s</string>
+    <string name="httpstopwatch_insights_data_note" translatable="false">Sizes as they came over the network, so compressed.</string>
+</resources>

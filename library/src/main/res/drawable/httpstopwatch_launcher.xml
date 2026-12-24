@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon before Android 8, which has no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/httpstopwatch_launcher_background" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/httpstopwatch_launcher_foreground" />
+</layer-list>

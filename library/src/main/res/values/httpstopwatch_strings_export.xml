@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="httpstopwatch_export_title" translatable="false">
+        <item quantity="one">Share %1$d call</item>
+        <item quantity="other">Share all %1$d calls</item>
+    </plurals>
+    <string name="httpstopwatch_export_har" translatable="false">Share as HAR file</string>
+    <string name="httpstopwatch_export_har_note" translatable="false">Times and sizes for Chrome DevTools: Network, then Import HAR file. Login headers are hidden. No bodies, no query strings.</string>
+    <string name="httpstopwatch_export_csv" translatable="false">Share as CSV file</string>
+    <string name="httpstopwatch_export_csv_note" translatable="false">One row per call with every step in milliseconds, for a spreadsheet. No headers, no bodies.</string>
+    <string name="httpstopwatch_export_failed" translatable="false">The file could not be shared.</string>
+    <string name="httpstopwatch_share_har" translatable="false">Share this call as HAR file</string>
+    <string name="httpstopwatch_share_har_note" translatable="false">Its times and sizes, for Chrome DevTools. Login headers are hidden.</string>
+</resources>

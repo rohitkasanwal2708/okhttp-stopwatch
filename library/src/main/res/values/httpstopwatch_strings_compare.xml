@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="httpstopwatch_tab_compare" translatable="false">Compare</string>
+    <string name="httpstopwatch_compare_empty_title" translatable="false">Before and after</string>
+    <string name="httpstopwatch_compare_empty_note" translatable="false">Set a baseline now. Then change the backend or install the new build, use the app again, and this page shows how the usual time of each API moved.</string>
+    <plurals name="httpstopwatch_compare_apis_now" translatable="false">
+        <item quantity="one">%1$d API to save</item>
+        <item quantity="other">%1$d APIs to save</item>
+    </plurals>
+    <string name="httpstopwatch_compare_set" translatable="false">Set baseline</string>
+    <string name="httpstopwatch_compare_set_again" translatable="false">Set new baseline</string>
+    <string name="httpstopwatch_compare_clear" translatable="false">Clear baseline</string>
+    <string name="httpstopwatch_compare_title" translatable="false">Change since the baseline</string>
+    <string name="httpstopwatch_compare_nothing_yet" translatable="false">No call to a saved API since the baseline. Use the app, then come back.</string>
+    <plurals name="httpstopwatch_compare_summary" translatable="false">
+        <item quantity="one">%1$d API compared  ·  %2$s before, %3$s now</item>
+        <item quantity="other">%1$d APIs compared  ·  %2$s before, %3$s now, added up</item>
+    </plurals>
+    <string name="httpstopwatch_compare_before_after" translatable="false">%1$s → %2$s</string>
+    <string name="httpstopwatch_compare_percent" translatable="false">%1$s%%</string>
+    <string name="httpstopwatch_compare_not_called" translatable="false">not called since</string>
+    <string name="httpstopwatch_compare_not_in_baseline" translatable="false">not in the baseline</string>
+    <string name="httpstopwatch_compare_legend" translatable="false">Light bar: the baseline. Solid bar: calls since then. Each value is the median of the calls answered with a 2xx.</string>
+    <string name="httpstopwatch_compare_baseline_title" translatable="false">Baseline</string>
+    <plurals name="httpstopwatch_compare_baseline_note" translatable="false">
+        <item quantity="one">%1$d API, saved %2$s. It stays until you clear it, also when the list is cleared or the app is updated.</item>
+        <item quantity="other">%1$d APIs, saved %2$s. It stays until you clear it, also when the list is cleared or the app is updated.</item>
+    </plurals>
+</resources>

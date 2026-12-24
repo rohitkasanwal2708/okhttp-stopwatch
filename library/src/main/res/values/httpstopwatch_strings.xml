@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A testing screen for debug builds, so nothing here is translated. An app may override the label. -->
+    <string name="httpstopwatch_launcher_label" translatable="false">HTTP Stopwatch</string>
+    <string name="httpstopwatch_back" translatable="false">Back</string>
+
+    <string name="httpstopwatch_list_title" translatable="false">HTTP Stopwatch</string>
+    <string name="httpstopwatch_list_empty" translatable="false">No API calls yet</string>
+    <string name="httpstopwatch_list_close" translatable="false">Close connection</string>
+    <string name="httpstopwatch_list_clear" translatable="false">Clear list</string>
+    <string name="httpstopwatch_list_new_connection" translatable="false">new connection</string>
+    <string name="httpstopwatch_list_reused_connection" translatable="false">reused</string>
+    <string name="httpstopwatch_list_token_refresh" translatable="false">token refresh</string>
+    <string name="httpstopwatch_list_no_answer" translatable="false">no answer</string>
+    <string name="httpstopwatch_list_slow" translatable="false">over %1$s</string>
+    <string name="httpstopwatch_list_filter_title" translatable="false">Show calls to</string>
+    <string name="httpstopwatch_list_filter_all" translatable="false">All APIs</string>
+    <string name="httpstopwatch_list_filter_calls" translatable="false">Calls: %1$d</string>
+    <string name="httpstopwatch_list_sheet_title" translatable="false">Close connection, then call…</string>
+    <string name="httpstopwatch_list_sheet_body" translatable="false">Sends the same request again. Only requests that are safe to repeat are listed.</string>
+    <string name="httpstopwatch_list_last_call" translatable="false">Last call</string>
+    <string name="httpstopwatch_list_only_close" translatable="false">Only close</string>
+    <string name="httpstopwatch_list_closed" translatable="false">Connection closed. The next call opens a new one.</string>
+    <string name="httpstopwatch_list_not_closed" translatable="false">A call is still running, so its connection stayed open.</string>
+
+    <string name="httpstopwatch_details_title" translatable="false">API details</string>
+    <string name="httpstopwatch_details_summary_title" translatable="false">All calls to this API</string>
+    <string name="httpstopwatch_details_all_title" translatable="false">All APIs together</string>
+    <string name="httpstopwatch_details_each_title" translatable="false">Each API, slowest first</string>
+    <string name="httpstopwatch_details_each_label" translatable="false">API and calls (ms)</string>
+    <string name="httpstopwatch_details_each_calls" translatable="false">%1$s  ×%2$d</string>
+    <string name="httpstopwatch_details_summary_calls" translatable="false">Average of %1$d calls, %2$d with a new connection</string>
+    <string name="httpstopwatch_details_left_out" translatable="false">Connection times are averages of only the calls that opened a new connection. Failed calls and calls during a token refresh are left out of all averages.</string>
+    <string name="httpstopwatch_details_view_graph" translatable="false">Graph</string>
+    <string name="httpstopwatch_details_view_numbers" translatable="false">Numbers</string>
+    <string name="httpstopwatch_details_median" translatable="false">Median %1$s</string>
+    <string name="httpstopwatch_details_ninety" translatable="false">90%% under %1$s</string>
+    <string name="httpstopwatch_details_step" translatable="false">Step (ms)</string>
+    <string name="httpstopwatch_details_average" translatable="false">Avg</string>
+    <string name="httpstopwatch_details_min" translatable="false">Min</string>
+    <string name="httpstopwatch_details_max" translatable="false">Max</string>
+
+    <string name="httpstopwatch_graph_connection_calls" translatable="false">%1$d of %2$d calls</string>
+    <string name="httpstopwatch_graph_legend" translatable="false">In the averages below, the solid bar is the average, the notch is the fastest call and the light part ends at the slowest.</string>
+    <string name="httpstopwatch_graph_fastest" translatable="false">Fastest</string>
+    <string name="httpstopwatch_graph_slowest" translatable="false">Slowest</string>
+    <string name="httpstopwatch_graph_show_steps" translatable="false">Show steps</string>
+    <string name="httpstopwatch_graph_hide_steps" translatable="false">Hide steps</string>
+    <string name="httpstopwatch_graph_no_connection" translatable="false">none opened</string>
+    <string name="httpstopwatch_graph_share" translatable="false">%1$d%%</string>
+    <string name="httpstopwatch_graph_range" translatable="false">Fastest %1$s  ·  Slowest %2$s</string>
+    <string name="httpstopwatch_graph_median" translatable="false">Median</string>
+    <string name="httpstopwatch_graph_ninety" translatable="false" formatted="false">90% under</string>
+
+    <string name="httpstopwatch_call_again" translatable="false">Call again</string>
+    <string name="httpstopwatch_calling_again" translatable="false">Calling…</string>
+    <string name="httpstopwatch_call_more" translatable="false">Call %1$d more times</string>
+    <string name="httpstopwatch_calling" translatable="false">Calling %1$d of %2$d…</string>
+    <string name="httpstopwatch_together_title" translatable="false">Running at the same time</string>
+    <string name="httpstopwatch_together_note" translatable="false">Each bar starts when its call started. This call is blue.</string>
+
+    <string name="httpstopwatch_share_title" translatable="false">Share</string>
+    <string name="httpstopwatch_share_curl" translatable="false">Copy as cURL</string>
+    <string name="httpstopwatch_share_curl_hidden_note" translatable="false">Login headers are hidden. Put in your own token to run it.</string>
+    <string name="httpstopwatch_share_curl_hidden_changes_data" translatable="false">Login headers are hidden. With a token, running it changes data.</string>
+    <string name="httpstopwatch_share_curl_note" translatable="false">Holds your login token. Send it only to your team.</string>
+    <string name="httpstopwatch_share_curl_changes_data" translatable="false">Holds your login token. Running it changes data.</string>
+    <string name="httpstopwatch_share_curl_missing" translatable="false">The app has not called this API since it started.</string>
+    <string name="httpstopwatch_share_curl_copied" translatable="false">Copied</string>
+    <string name="httpstopwatch_share_text" translatable="false">Share numbers as text</string>
+    <string name="httpstopwatch_share_text_note" translatable="false">This call and its averages. No headers, no body.</string>
+</resources>

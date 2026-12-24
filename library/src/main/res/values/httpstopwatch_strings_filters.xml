@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="httpstopwatch_list_sort_newest" translatable="false">Newest first</string>
+    <string name="httpstopwatch_list_sort_slowest" translatable="false">Slowest first</string>
+    <string name="httpstopwatch_list_quick_slow" translatable="false">Over %1$s · %2$d</string>
+    <string name="httpstopwatch_list_quick_failed" translatable="false">Failed · %1$d</string>
+    <string name="httpstopwatch_list_empty_quick" translatable="false">No call matches. Tap the filter again to see all calls.</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- An app sets this to false in its own resources to hide the "HTTP Stopwatch" launcher icon. -->
+    <bool name="httpstopwatch_show_launcher_icon">true</bool>
+
+    <color name="httpstopwatch_page">#F9FBFF</color>
+    <color name="httpstopwatch_launcher_background">#29368F</color>
+
+    <style name="httpstopwatch_Theme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/httpstopwatch_page</item>
+    </style>
+</resources>
