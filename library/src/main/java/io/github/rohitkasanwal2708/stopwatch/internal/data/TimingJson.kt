@@ -185,3 +185,8 @@ private const val PART_DESCRIPTION = "desc"
 
 /** Error, connection and network texts are short by nature; this only stops a freak value. */
 private const val MAX_TEXT_LENGTH = 120
+
+internal fun callToJson(call: ApiCallTiming): String = call.toJson().toString()
+
+/** Null for a row this build cannot read. */
+internal fun callFromJson(text: String): ApiCallTiming? = runCatching { JSONObject(text).toCall() }.getOrNull()

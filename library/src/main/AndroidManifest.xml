@@ -4,6 +4,9 @@
     <!-- Only to name the network of a call ("Wi-Fi", "Mobile data"). Without it the name is left out. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Only for the optional notification (off by default). The app still has to be granted it on Android 13 and later. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application>
         <!-- Gives the profiler the application context, so the app needs no init call. -->
         <provider

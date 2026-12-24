@@ -3,6 +3,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSummary
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.report.TimingLine
 
 /** The two ways the details screen shows the same calls. */
@@ -27,6 +28,8 @@ internal data class ApiTimingDetailsUiState(
     val isCallingAgain: Boolean = false,
     /** Which of the extra calls is running; null when none is. */
     val extraCall: Int? = null,
+    /** What the shown call sent and got back. Null until it is read, and when nothing of it is kept. */
+    val exchange: Exchange? = null,
     /** Null while the share sheet is closed. */
     val shareOptions: ShareOptions? = null,
 ) {
@@ -36,12 +39,10 @@ internal data class ApiTimingDetailsUiState(
 }
 
 internal data class ShareOptions(
-    /** False for a call from before the app started whose API was not called since. */
+    /** False when nothing of the request is kept. */
     val hasRequest: Boolean,
     /** Running the command would do more than read. */
     val changesData: Boolean,
-    /** The command carries the real login headers, as the app asked for them to be shown. */
-    val showsSensitiveHeaders: Boolean,
 )
 
 internal sealed interface ApiTimingDetailsUiEvent {

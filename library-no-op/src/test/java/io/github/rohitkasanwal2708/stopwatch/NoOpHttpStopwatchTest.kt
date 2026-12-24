@@ -6,6 +6,9 @@ import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -22,6 +25,11 @@ class NoOpHttpStopwatchTest {
         PublicApiUsage.configure()
         PublicApiUsage.mark()
         assertSame(client, PublicApiUsage.attach(client))
+        val builder = OkHttpClient.Builder()
+        assertSame(builder, PublicApiUsage.install(builder))
+        assertSame(EventListener.NONE, PublicApiUsage.oneLine().eventListenerFactory.create(call))
+        assertTrue(PublicApiUsage.oneLine().interceptors.isEmpty())
+        assertFalse(PublicApiUsage.timingsOnly().captureBodies)
     }
 
     @Test
@@ -35,5 +43,17 @@ class NoOpHttpStopwatchTest {
     @Test
     fun `there is no screen to open`() {
         assertFalse(PublicApiUsage.open(ContextWrapper(null)))
+        assertNull(PublicApiUsage.intent(ContextWrapper(null)))
+        assertFalse(PublicApiUsage.isAvailable())
+    }
+
+    @Test
+    fun `it cannot be turned on and a listener hears nothing`() {
+        PublicApiUsage.setEnabled(true)
+        assertFalse(PublicApiUsage.isEnabled())
+        val heard = mutableListOf<String>()
+        PublicApiUsage.stopListening(PublicApiUsage.listen(heard))
+        assertTrue(heard.isEmpty())
+        assertNotNull(PublicApiUsage.interceptor())
     }
 }

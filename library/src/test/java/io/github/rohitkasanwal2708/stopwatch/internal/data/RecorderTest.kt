@@ -2,9 +2,11 @@ package io.github.rohitkasanwal2708.stopwatch.internal.data
 
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.report.curlOf
 import io.github.rohitkasanwal2708.stopwatch.internal.report.outcomeNote
 import io.github.rohitkasanwal2708.stopwatch.internal.report.responsePath
 import io.github.rohitkasanwal2708.stopwatch.internal.report.sizeText
@@ -18,6 +20,7 @@ import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.Dns
 import okhttp3.EventListener
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -32,7 +35,6 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
@@ -46,13 +48,20 @@ class RecorderTest {
 
     private var config = HttpStopwatchConfig.Builder().build()
     private val lane = DirectLane()
-    private val file by lazy { File(folder.root, "calls.json") }
-    private val store = TimingStore(lane = lane, file = { file }, config = { config })
+    private val store = MemoryCallStore { config }
     private val logs = mutableListOf<String>()
     private var network: String? = null
+    private val heard = mutableListOf<String>()
     private val recorder =
-        Recorder(config = { config }, store = store, lane = lane, networkName = { network }, log = { tag, line -> logs += "$tag: $line" })
-    private val repository = RecorderRepository(recorder, store, io = Dispatchers.Unconfined) { config }
+        Recorder(
+            config = { config },
+            store = store,
+            lane = lane,
+            networkName = { network },
+            log = { tag, line -> logs += "$tag: $line" },
+            onRecorded = { call, method -> heard += "$method ${call.httpStatus} ${call.api}" },
+        )
+    private val repository = RecorderRepository(recorder, store, lane, io = Dispatchers.Unconfined) { config }
     private var freshLookups = 0
     private val dns =
         FreshDns(
@@ -111,7 +120,7 @@ class RecorderTest {
     @Test
     fun `only the listener, without attach, times calls but cannot reach the connections`() {
         val other = Recorder(config = { config }, store = store, lane = lane, networkName = { null }, log = { _, _ -> })
-        val factory = ProfilerEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { other })
+        val factory = StopwatchEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { other })
         val plain = OkHttpClient.Builder().eventListenerFactory(factory).build()
         server.enqueue(MockResponse().setBody("{}"))
         plain.newCall(request("v1/wallet")).execute().use { it.body?.string() }
@@ -150,87 +159,207 @@ class RecorderTest {
     }
 
     @Test
-    fun `the curl command hides the login headers when the app asks, and nothing of the request is saved`() {
-        config = HttpStopwatchConfig.Builder().showSensitiveHeaders(false).build()
+    fun `the request and the answer are kept whole, with the headers the app's interceptors added`() {
         val signedIn = signedInClient()
-        server.enqueue(MockResponse().setBody("{}"))
-        signedIn.newCall(request("v1/order?page=2").newBuilder().post("""{"name":"it's"}""".toRequestBody()).build()).execute().close()
-        val curl = repository.curlOf(calls().single()).orEmpty()
+        server.enqueue(MockResponse().setBody("""{"coins":5}""").setHeader("Content-Type", "application/json").setHeader("Set-Cookie", "sid=9"))
+        signedIn.newCall(request("v1/order?page=2").newBuilder().post("""{"name":"it's"}""".toRequestBody("application/json".toMediaType())).build())
+            .execute().use { it.body?.string() }
+        val kept = store.exchangeOf(calls().single().id)!!
+        assertThat(kept.method).isEqualTo("POST")
+        assertThat(kept.url).isEqualTo(server.url("/api/v1/order?page=2").toString())
+        assertThat(kept.requestHeaders).containsAtLeast("Authorization" to "Bearer jwt-1", "Cookie" to "sid=session-1", "X-App" to "demo")
+        assertThat(kept.requestBody.text).isEqualTo("""{"name":"it's"}""")
+        assertThat(kept.requestBody.note).isEqualTo(BodyNote.COMPLETE)
+        assertThat(kept.responseHeaders).containsAtLeast("Content-Type" to "application/json", "Set-Cookie" to "sid=9")
+        assertThat(kept.responseBody.text).isEqualTo("""{"coins":5}""")
+        assertThat(kept.responseBody.note).isEqualTo(BodyNote.COMPLETE)
+        assertThat(kept.responseBody.contentType).isEqualTo("application/json")
+
+        val curl = curlOf(kept)
         assertThat(curl).startsWith("curl -X POST '${server.url("/api/v1/order?page=2")}' \\\n")
-        assertThat(curl).contains("-H 'Authorization: <hidden>'")
-        assertThat(curl).contains("-H 'Cookie: <hidden>'")
-        assertThat(curl).contains("-H 'X-App: demo'")
-        assertThat(curl).doesNotContain("jwt-1")
-        assertThat(curl).doesNotContain("session-1")
+        assertThat(curl).contains("-H 'Authorization: Bearer jwt-1'")
         assertThat(curl).contains("""--data-raw '{"name":"it'\''s"}'""")
         assertThat(curl).endsWith("--compressed")
         listOf("Host:", "Content-Length:", "Accept-Encoding:").forEach { assertThat(curl).doesNotContain(it) }
-        lane.runDelayed()
-        val saved = file.readText()
-        listOf("jwt-1", "session-1", "page=2", "it's", "X-App").forEach { assertThat(saved).doesNotContain(it) }
     }
 
     @Test
-    fun `the curl command holds the login headers by default, and an app can name more headers to hide`() {
+    fun `headers and json fields the app names are hidden before anything is stored`() {
+        config = HttpStopwatchConfig.Builder().redactHeaders("Authorization", "Set-Cookie").redactJsonFields("pin", "token").build()
         val signedIn = signedInClient()
-        server.enqueue(MockResponse().setBody("{}"))
-        signedIn.newCall(request("v1/wallet")).execute().close()
-        assertThat(repository.curlOf(calls().first())).contains("-H 'Authorization: Bearer jwt-1'")
-        assertThat(repository.showsSensitiveHeaders).isTrue()
-        lane.runDelayed()
-        assertThat(file.readText()).doesNotContain("jwt-1")
-
-        config = HttpStopwatchConfig.Builder().showSensitiveHeaders(false).addSensitiveHeader("X-App").build()
-        server.enqueue(MockResponse().setBody("{}"))
-        signedIn.newCall(request("v1/wallet")).execute().close()
-        val curl = repository.curlOf(calls().first())
-        assertThat(curl).contains("-H 'X-App: <hidden>'")
-        assertThat(curl).contains("-H 'Authorization: <hidden>'")
+        server.enqueue(MockResponse().setBody("""{"token": "abc.def", "coins":5, "pin":1234}""").setHeader("Set-Cookie", "sid=9"))
+        signedIn.newCall(request("v1/login").newBuilder().post("""{"pin":"12\"34","user":"a"}""".toRequestBody()).build()).execute().use { it.body?.string() }
+        val kept = store.exchangeOf(calls().single().id)!!
+        assertThat(kept.requestHeaders).containsAtLeast("Authorization" to "<hidden>", "X-App" to "demo")
+        assertThat(kept.responseHeaders).contains("Set-Cookie" to "<hidden>")
+        assertThat(kept.requestBody.text).isEqualTo("""{"pin":"<hidden>","user":"a"}""")
+        assertThat(kept.responseBody.text).isEqualTo("""{"token":"<hidden>", "coins":5, "pin":"<hidden>"}""")
+        // A request with a hidden header cannot be sent again from the store.
+        assertThat(repository.canRepeat(kept)).isFalse()
     }
 
     @Test
-    fun `a har file hides the login headers even when the app shows them, and has no query or body`() {
-        config = HttpStopwatchConfig.Builder().showSensitiveHeaders(true).build()
+    fun `a har file hides the login headers and holds the bodies`() {
         val signedIn = signedInClient()
-        repeat(2) {
-            server.enqueue(MockResponse().setBody("{}"))
-            signedIn.newCall(request("v1/order?page=secret").newBuilder().post("""{"pin":"1234"}""".toRequestBody()).build()).execute().close()
-        }
-        val har = repository.harOf(calls())
-        listOf("jwt-1", "session-1", "page=secret", "1234").forEach { assertThat(har).doesNotContain(it) }
-        val entries = JSONObject(har).getJSONObject("log").getJSONArray("entries")
-        val (older, newest) = (0 until entries.length()).map { entries.getJSONObject(it).getJSONObject("request") }
-        assertThat(newest.getString("method")).isEqualTo("POST")
-        assertThat(newest.getString("url")).isEqualTo(server.url("/api/v1/order").toString())
-        val headers = newest.getJSONArray("headers")
+        server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+        signedIn.newCall(request("v1/order").newBuilder().post("""{"id":7}""".toRequestBody()).build()).execute().use { it.body?.string() }
+        val har = runBlocking { repository.harOf(calls()) }
+        listOf("jwt-1", "session-1").forEach { assertThat(har).doesNotContain(it) }
+        val entry = JSONObject(har).getJSONObject("log").getJSONArray("entries").getJSONObject(0)
+        val sent = entry.getJSONObject("request")
+        assertThat(sent.getString("method")).isEqualTo("POST")
+        assertThat(sent.getJSONObject("postData").getString("text")).isEqualTo("""{"id":7}""")
+        val headers = sent.getJSONArray("headers")
         val byName = (0 until headers.length()).associate { headers.getJSONObject(it).getString("name") to headers.getJSONObject(it).getString("value") }
         assertThat(byName["Authorization"]).isEqualTo("<hidden>")
-        assertThat(byName["Cookie"]).isEqualTo("<hidden>")
         assertThat(byName["X-App"]).isEqualTo("demo")
-        // Only the newest request of an API is in memory: the older call keeps the method, not the headers.
-        assertThat(older.getString("method")).isEqualTo("POST")
-        assertThat(older.getJSONArray("headers").length()).isEqualTo(0)
-        repository.clear()
-        assertThat(JSONObject(repository.harOf(emptyList())).getJSONObject("log").getJSONArray("entries").length()).isEqualTo(0)
+        assertThat(entry.getJSONObject("response").getJSONObject("content").getString("text")).isEqualTo("""{"ok":true}""")
     }
 
     @Test
-    fun `a large body is left out of the curl command`() {
-        post("v1/upload", "x".repeat(SentRequest.MAX_BODY_BYTES.toInt() + 1))
-        val curl = repository.curlOf(calls().single())
-        assertThat(curl).doesNotContain("--data-raw")
-        assertThat(curl).doesNotContain("xxxx")
+    fun `a body over the limit is cut, and a cut request body is left out of the curl command`() {
+        config = HttpStopwatchConfig.Builder().maxBodyBytes(100).build()
+        server.enqueue(MockResponse().setBody("y".repeat(5_000)))
+        client.newCall(request("v1/upload").newBuilder().post("x".repeat(5_000).toRequestBody()).build()).execute().use { it.body?.string() }
+        val kept = store.exchangeOf(calls().single().id)!!
+        assertThat(kept.requestBody.note).isEqualTo(BodyNote.CUT)
+        assertThat(kept.requestBody.text).isEqualTo("x".repeat(100))
+        assertThat(kept.requestBody.bytes).isEqualTo(5_000)
+        assertThat(kept.responseBody.note).isEqualTo(BodyNote.CUT)
+        assertThat(kept.responseBody.text).isEqualTo("y".repeat(100))
+        assertThat(kept.responseBody.bytes).isEqualTo(5_000)
+        assertThat(curlOf(kept)).doesNotContain("--data-raw")
+        assertThat(server.takeRequest().body.readUtf8()).hasLength(5_000)
     }
 
     @Test
-    fun `a call from before the app started uses the last request to its api, and clearing forgets it`() {
-        val saved = apiCall(id = 1, api = "GET /api/v1/wallet")
-        assertThat(repository.curlOf(saved)).isNull()
+    fun `the app gets every byte of an answer it reads in pieces, and one it stops reading is kept as far as it got`() {
+        val text = "0123456789".repeat(2_000)
+        server.enqueue(MockResponse().setBody(text))
+        val read = Buffer()
+        client.newCall(request("v1/feed")).execute().use { response ->
+            val source = response.body!!.source()
+            while (source.read(read, 777) != -1L) Unit
+        }
+        assertThat(read.readUtf8()).isEqualTo(text)
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.text).isEqualTo(text)
+
+        // A stream the app walks away from: nothing waits for its end.
+        server.enqueue(MockResponse().setBody(text))
+        client.newCall(request("v1/stream")).execute().use { response -> response.body!!.source().readUtf8(50) }
+        val stream = store.exchangeOf(calls().first().id)!!.responseBody
+        assertThat(stream.note).isEqualTo(BodyNote.CUT)
+        assertThat(stream.text).startsWith("0123456789")
+
+        server.enqueue(MockResponse().setBody(text))
+        client.newCall(request("v1/unread")).execute().close()
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.note).isEqualTo(BodyNote.NOT_READ)
+    }
+
+    @Test
+    fun `a compressed answer is kept as text, bytes that are not text are not kept`() {
+        val packed = Buffer().also { buffer -> GzipSink(buffer).buffer().use { it.writeUtf8("""{"big":"answer"}""") } }
+        server.enqueue(MockResponse().setBody(packed).setHeader("Content-Encoding", "gzip").setHeader("Content-Type", "application/json"))
+        get2("v1/home")
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.text).isEqualTo("""{"big":"answer"}""")
+
+        server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(64) { it.toByte() })).setHeader("Content-Type", "image/png"))
+        get2("v1/picture")
+        val picture = store.exchangeOf(calls().first().id)!!.responseBody
+        assertThat(picture.note).isEqualTo(BodyNote.NOT_TEXT)
+        assertThat(picture.text).isNull()
+
+        // No content type: the first bytes decide.
+        server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(64) { it.toByte() })))
+        get2("v1/bytes")
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.note).isEqualTo(BodyNote.NOT_TEXT)
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        get2("v1/nothing")
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.note).isEqualTo(BodyNote.EMPTY)
+    }
+
+    @Test
+    fun `with bodies turned off the headers are still kept`() {
+        config = HttpStopwatchConfig.Builder().captureBodies(false).build()
+        post("v1/order", """{"id":7}""")
+        val kept = store.exchangeOf(calls().single().id)!!
+        assertThat(kept.requestBody.note).isEqualTo(BodyNote.OFF)
+        assertThat(kept.responseBody.note).isEqualTo(BodyNote.OFF)
+        assertThat(kept.requestBody.text ?: kept.responseBody.text).isNull()
+        assertThat(kept.requestHeaders).isNotEmpty()
+
+        config = HttpStopwatchConfig.Builder().timingsOnly().build()
         get("v1/wallet")
-        assertThat(repository.curlOf(saved)).contains("/v1/wallet'")
-        assertThat(repository.curlOf(apiCall(id = 2, api = "GET /api/v1/rewards"))).isNull()
+        assertThat(store.exchangeOf(calls().first().id)!!.responseBody.text).isNull()
+    }
+
+    @Test
+    fun `a request the app tells to ignore leaves no trace`() {
+        config = HttpStopwatchConfig.Builder().ignore { it.url.encodedPath.endsWith("/ping") }.build()
+        get("v1/ping")
+        get("v1/wallet")
+        assertThat(calls().map { it.api }).containsExactly("GET /api/v1/wallet")
+        assertThat(store.running.value).isEmpty()
+        assertThat(heard).containsExactly("GET 200 GET /api/v1/wallet")
+    }
+
+    @Test
+    fun `a call is listed as running until it ends, and the app's listener hears of it then`() {
+        server.enqueue(MockResponse().setBody("{}").setHeadersDelay(300, TimeUnit.MILLISECONDS))
+        val call = client.newCall(request("v1/slow"))
+        val running = Thread { call.execute().use { it.body?.string() } }.apply { start() }
+        while (store.running.value.isEmpty()) Thread.sleep(5)
+        assertThat(store.running.value.single().api).isEqualTo("GET /api/v1/slow")
+        assertThat(heard).isEmpty()
+        running.join()
+        assertThat(store.running.value).isEmpty()
+        assertThat(calls().single().id).isNotEqualTo(0)
+        assertThat(heard).containsExactly("GET 200 GET /api/v1/slow")
+    }
+
+    @Test
+    fun `a graphql call is named after its operation when the app asks for it`() {
+        val query = """{"operationName":"HomeFeed","query":"query HomeFeed { feed { id } }"}"""
+        server.enqueue(MockResponse().setBody("{}"))
+        client.newCall(Request.Builder().url(server.url("/graphql")).post(query.toRequestBody()).build()).execute().close()
+        assertThat(calls().first().api).isEqualTo("POST /graphql")
+
+        config = HttpStopwatchConfig.Builder().graphQlOperationNames(true).build()
+        server.enqueue(MockResponse().setBody("{}"))
+        client.newCall(Request.Builder().url(server.url("/graphql")).post(query.toRequestBody()).build()).execute().close()
+        assertThat(calls().first().api).isEqualTo("POST /graphql (HomeFeed)")
+        // The body went out whole although it was read for the name.
+        assertThat(List(2) { server.takeRequest().body.readUtf8() }).containsExactly(query, query)
+    }
+
+    @Test
+    fun `a kept read can be sent again from the store alone, a change cannot`() {
+        get("v1/wallet?page=2")
+        val kept = store.exchangeOf(calls().single().id)!!
+        // As after a restart: the request is no longer in memory.
+        recorder.forgetRequests()
+        assertThat(repository.canRepeat("GET /api/v1/wallet")).isFalse()
+        assertThat(repository.canRepeat(kept)).isTrue()
+        server.enqueue(MockResponse().setBody("{}"))
+        runBlocking { repository.repeat(kept) }
+        assertThat(List(2) { server.takeRequest().path }).containsExactly("/api/v1/wallet?page=2", "/api/v1/wallet?page=2")
+        assertThat(calls()).hasSize(2)
+
+        post("v1/order", """{"id":7}""")
+        val change = store.exchangeOf(calls().first().id)!!
+        assertThat(repository.canRepeat(change)).isFalse()
+        runBlocking { repository.repeat(change) }
+        assertThat(server.requestCount).isEqualTo(3)
+    }
+
+    @Test
+    fun `clearing forgets the calls and what was kept of them`() {
+        get("v1/wallet")
+        val id = calls().single().id
         repository.clear()
-        assertThat(repository.curlOf(saved)).isNull()
+        assertThat(calls()).isEmpty()
+        assertThat(store.exchangeOf(id)).isNull()
         assertThat(repository.canRepeat("GET /api/v1/wallet")).isFalse()
     }
 
@@ -502,10 +631,10 @@ class RecorderTest {
     fun `turned off, the listener is the app's own and no recorder is made`() {
         val theirs = object : EventListener() {}
         val factory =
-            ProfilerEventListenerFactory(delegate = { theirs }, isEnabled = { false }, recorder = { error("must not be created") })
+            StopwatchEventListenerFactory(delegate = { theirs }, isEnabled = { false }, recorder = { error("must not be created") })
         val call = OkHttpClient().newCall(request("v1/wallet"))
         assertThat(factory.create(call)).isSameInstanceAs(theirs)
-        val none = ProfilerEventListenerFactory(delegate = null, isEnabled = { false }, recorder = { error("must not be created") })
+        val none = StopwatchEventListenerFactory(delegate = null, isEnabled = { false }, recorder = { error("must not be created") })
         assertThat(none.create(call)).isSameInstanceAs(EventListener.NONE)
     }
 
@@ -534,8 +663,6 @@ class RecorderTest {
         assertThat(kept).hasSize(20)
         assertThat(kept.first()).isEqualTo("GET /api/v1/api24")
         assertThat(kept).doesNotContain("GET /api/v1/api0")
-        assertThat(repository.curlOf(apiCall(api = "GET /api/v1/api0"))).isNull()
-        assertThat(repository.curlOf(apiCall(api = "GET /api/v1/api24"))).isNotNull()
     }
 
     private fun signedInClient(): OkHttpClient =
@@ -551,6 +678,11 @@ class RecorderTest {
                     )
                 }.build(),
         )
+
+    /** For an answer the test has enqueued itself. */
+    private fun get2(path: String) {
+        client.newCall(request(path)).execute().use { it.body?.string() }
+    }
 
     private fun get(path: String) {
         server.enqueue(MockResponse().setBody("{}"))

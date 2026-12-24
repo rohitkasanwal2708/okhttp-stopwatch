@@ -3,37 +3,53 @@ package io.github.rohitkasanwal2708.stopwatch.internal.data
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
+import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
 import io.github.rohitkasanwal2708.stopwatch.internal.report.harOf
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okio.blackholeSink
 import java.io.IOException
+import java.util.Locale
 
 internal class RecorderRepository(
     private val recorder: Recorder,
-    private val store: TimingStore,
+    private val store: CallStore,
+    private val lane: Lane,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val config: () -> HttpStopwatchConfig,
 ) : ProfilerRepository {
-    override val calls: StateFlow<List<ApiCallTiming>>
-        get() = store.calls
+    // Read from the store only while a screen is looking; a little after the last one leaves, the list is let go.
+    override val calls: StateFlow<List<ApiCallTiming>> =
+        store.calls.conflate().catch { emit(emptyList()) }.flowOn(io).stateIn(scope, SharingStarted.WhileSubscribed(KEEP_MILLIS), emptyList())
+
+    override val running: StateFlow<List<RunningCall>> =
+        store.running.conflate().catch { emit(emptyList()) }.flowOn(io).stateIn(scope, SharingStarted.WhileSubscribed(KEEP_MILLIS), emptyList())
 
     override val canCloseConnections: Boolean
         get() = recorder.hasClients()
 
-    override val showsSensitiveHeaders: Boolean
-        get() = config().showSensitiveHeaders
-
     override val slowCallMillis: Long
         get() = config().slowCallMillis
 
-    override fun load() = store.load()
-
     override fun clear() {
-        store.clear()
+        lane.post { store.clear() }
         recorder.forgetRequests()
     }
 
@@ -47,20 +63,56 @@ internal class RecorderRepository(
 
     override fun canRepeat(api: String): Boolean = recorder.isSafeToRepeat(api)
 
-    override fun curlOf(call: ApiCallTiming): String? = recorder.curlOf(call)
+    override fun canRepeat(exchange: Exchange): Boolean =
+        recorder.hasClients() && exchange.toRequest()?.let(recorder::isSafeToRepeat) == true
 
-    override fun harOf(calls: List<ApiCallTiming>): String = harOf(calls, recorder::exportRequestOf)
+    override suspend fun repeat(exchange: Exchange) {
+        if (!canRepeat(exchange)) return
+        val call = exchange.toRequest()?.let(recorder::newCall) ?: return
+        withContext(io) { send(call) }
+    }
+
+    override suspend fun exchangeOf(callId: Long): Exchange? = withContext(io) { runCatching { store.exchangeOf(callId) }.getOrNull() }
+
+    override suspend fun harOf(calls: List<ApiCallTiming>): String =
+        withContext(io) { harOf(calls) { call -> runCatching { store.exchangeOf(call.id) }.getOrNull() } }
 
     override suspend fun repeat(api: String) {
         withContext(io) {
             if (!recorder.isSafeToRepeat(api)) return@withContext
-            val call = recorder.lastCallTo(api)?.clone() ?: return@withContext
-            try {
-                // Read to the end, so the download is timed, but never held in memory.
-                call.execute().use { it.body?.source()?.readAll(blackholeSink()) }
-            } catch (ignored: IOException) {
-                // Already in the list as a failed call.
-            }
+            send(recorder.lastCallTo(api)?.clone() ?: return@withContext)
         }
+    }
+
+    private fun send(call: Call) {
+        try {
+            // Read to the end, so the download is timed, but never held in memory.
+            call.execute().use { it.body?.source()?.readAll(blackholeSink()) }
+        } catch (ignored: IOException) {
+            // Already in the list as a failed call.
+        }
+    }
+
+    /** The kept request as one that can be sent. Null when a part of it is missing or hidden. */
+    private fun Exchange.toRequest(): Request? {
+        if (requestHeaders.any { it.second == Bodies.HIDDEN }) return null
+        val body =
+            when (requestBody.note) {
+                BodyNote.COMPLETE -> requestBody.text.orEmpty().toRequestBody(requestBody.contentType?.toMediaTypeOrNull())
+                BodyNote.EMPTY -> null
+                else -> return null
+            }
+        val builder = Request.Builder()
+        return runCatching {
+            builder.url(url)
+            requestHeaders.filterNot { it.first.lowercase(Locale.US) in SET_BY_OKHTTP }.forEach { (name, value) -> builder.addHeader(name, value) }
+            // A method that must have a body gets an empty one.
+            runCatching { builder.method(method, body).build() }.getOrElse { builder.method(method, ByteArray(0).toRequestBody()).build() }
+        }.getOrNull()
+    }
+
+    private companion object {
+        const val KEEP_MILLIS = 5_000L
+        val SET_BY_OKHTTP = setOf("host", "connection", "content-length", "accept-encoding", "content-type", "transfer-encoding")
     }
 }

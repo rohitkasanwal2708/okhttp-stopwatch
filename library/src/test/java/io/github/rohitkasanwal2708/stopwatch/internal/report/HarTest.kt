@@ -6,7 +6,10 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
+import io.github.rohitkasanwal2708.stopwatch.testutils.exchange
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps
 import com.google.common.truth.Truth.assertThat
 import org.json.JSONObject
@@ -84,16 +87,19 @@ class HarTest {
     fun `the request carries the headers it was given, and what the server said becomes answer headers`() {
         val says = ServerSays(timing = listOf(ServerTimingPart("db", 53.2, "Database"), ServerTimingPart("edge", 3.0)), server = "nginx", contentEncoding = "gzip")
         val call = apiCall(api = "orders.create").copy(serverSays = says)
-        val request = HarRequest(method = "POST", headers = listOf("Authorization" to "<hidden>", "X-App" to "demo"))
-        val entry = entryOf(harOf(listOf(call)) { request })
+        val kept = exchange(method = "POST", requestBody = BodyText("{\"id\":7}", BodyNote.COMPLETE, "application/json", 8)).copy(responseHeaders = emptyList())
+        val entry = entryOf(harOf(listOf(call)) { kept })
         assertThat(entry.getJSONObject("request").getString("method")).isEqualTo("POST")
         val sent = entry.getJSONObject("request").getJSONArray("headers")
         assertThat((0 until sent.length()).map { sent.getJSONObject(it).getString("name") + "=" + sent.getJSONObject(it).getString("value") })
             .containsExactly("Authorization=<hidden>", "X-App=demo").inOrder()
+        assertThat(entry.getJSONObject("request").getString("url")).isEqualTo("https://host/v1/wallet?page=2")
+        assertThat(entry.getJSONObject("request").getJSONObject("postData").getString("text")).isEqualTo("{\"id\":7}")
+        assertThat(entry.getJSONObject("response").getJSONObject("content").getString("text")).isEqualTo("{\"coins\":5}")
         val answered = entry.getJSONObject("response").getJSONArray("headers")
         val byName = (0 until answered.length()).associate { answered.getJSONObject(it).getString("name") to answered.getJSONObject(it).getString("value") }
         assertThat(byName).containsExactly("Content-Encoding", "gzip", "Server", "nginx", "Server-Timing", "db;dur=53.2;desc=\"Database\", edge;dur=3.0")
-        // A name that does not start with a method, and no request in memory: GET, no headers.
+        // A name that does not start with a method, and nothing kept of the request: GET, no headers.
         val plain = entryOf(harOf(listOf(call))).getJSONObject("request")
         assertThat(plain.getString("method")).isEqualTo("GET")
         assertThat(plain.getJSONArray("headers").length()).isEqualTo(0)

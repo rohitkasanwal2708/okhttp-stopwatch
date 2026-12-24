@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +72,6 @@ internal fun TimelineScreen(
     onNavigateBack: () -> Unit,
 ) {
     // After the system restored the app straight onto this page, nothing has asked for the saved calls yet.
-    LaunchedEffect(Unit) { repository.load() }
     val calls by repository.calls.collectAsStateWithLifecycle()
     val bursts = remember(calls) { calls.bursts(marks()) }
     // Null follows the latest burst. An earlier one is held by its id, so new calls do not move the page.

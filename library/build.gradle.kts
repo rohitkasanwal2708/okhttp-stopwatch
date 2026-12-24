@@ -50,9 +50,6 @@ android {
     }
 }
 
-ksp {
-    arg("room.generateKotlin", "true")
-}
 
 dependencies {
     // The public API takes and returns OkHttp types.

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,7 +58,6 @@ internal fun InsightsScreen(
     onNavigateBack: () -> Unit,
 ) {
     // After the system restored the app straight onto this page, nothing has asked for the saved calls yet.
-    LaunchedEffect(Unit) { repository.load() }
     val calls by repository.calls.collectAsStateWithLifecycle()
     val insights = remember(calls) { calls.insights() }
     ProfilerPage(tabs = tabs, onBack = onNavigateBack) { InsightsContent(insights) }

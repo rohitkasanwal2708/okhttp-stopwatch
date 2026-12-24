@@ -61,11 +61,9 @@
 
     <string name="httpstopwatch_share_title" translatable="false">Share</string>
     <string name="httpstopwatch_share_curl" translatable="false">Copy as cURL</string>
-    <string name="httpstopwatch_share_curl_hidden_note" translatable="false">Login headers are hidden. Put in your own token to run it.</string>
-    <string name="httpstopwatch_share_curl_hidden_changes_data" translatable="false">Login headers are hidden. With a token, running it changes data.</string>
     <string name="httpstopwatch_share_curl_note" translatable="false">Holds your login token. Send it only to your team.</string>
     <string name="httpstopwatch_share_curl_changes_data" translatable="false">Holds your login token. Running it changes data.</string>
-    <string name="httpstopwatch_share_curl_missing" translatable="false">The app has not called this API since it started.</string>
+    <string name="httpstopwatch_share_curl_missing" translatable="false">Nothing of this request is kept.</string>
     <string name="httpstopwatch_share_curl_copied" translatable="false">Copied</string>
     <string name="httpstopwatch_share_text" translatable="false">Share numbers as text</string>
     <string name="httpstopwatch_share_text_note" translatable="false">This call and its averages. No headers, no body.</string>

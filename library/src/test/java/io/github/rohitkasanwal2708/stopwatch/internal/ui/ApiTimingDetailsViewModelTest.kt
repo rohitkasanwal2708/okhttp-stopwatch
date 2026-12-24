@@ -6,6 +6,7 @@ import io.github.rohitkasanwal2708.stopwatch.internal.report.toLines
 import io.github.rohitkasanwal2708.stopwatch.testutils.FakeProfilerRepository
 import io.github.rohitkasanwal2708.stopwatch.testutils.MainDispatcherRule
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
+import io.github.rohitkasanwal2708.stopwatch.testutils.exchange
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,8 +35,6 @@ class ApiTimingDetailsViewModelTest {
             assertThat(state.summary?.countedCalls).isEqualTo(2)
             assertThat(state.allApisSummary?.countedCalls).isEqualTo(3)
             assertThat(state.totalsByApi.map { it.api }).containsExactly("GET /v1/wallet", "GET /v1/rewards")
-            // Restored straight onto this screen, the list never asked for the saved calls.
-            assertThat(repository.loads).isEqualTo(1)
         }
 
     @Test
@@ -97,14 +96,13 @@ class ApiTimingDetailsViewModelTest {
             assertThat(repository.actions).isEmpty()
             assertThat(viewModel.uiState.value.canRepeat).isFalse()
             assertThat(viewModel.uiState.value.shareOptions)
-                .isEqualTo(ShareOptions(hasRequest = false, changesData = true, showsSensitiveHeaders = false))
+                .isEqualTo(ShareOptions(hasRequest = false, changesData = true))
         }
 
     @Test
-    fun `the share sheet knows a read from a change and whether login headers show`() =
+    fun `the share sheet knows a read from a change and whether the request is kept`() =
         runTest {
-            repository.curl = "curl"
-            repository.showsSensitiveHeaders = true
+            repository.exchange = exchange(method = "POST")
             // A POST the app declared safe to repeat only reads.
             repository.apis = listOf(RepeatableApi(api = "POST /v1/home", isLast = true))
             repository.calls.value = listOf(apiCall(id = 2, api = "POST /v1/home"))
@@ -112,7 +110,7 @@ class ApiTimingDetailsViewModelTest {
             advanceUntilIdle()
             viewModel.onEvent(ApiTimingDetailsUiEvent.ShareTapped)
             assertThat(viewModel.uiState.value.shareOptions)
-                .isEqualTo(ShareOptions(hasRequest = true, changesData = false, showsSensitiveHeaders = true))
+                .isEqualTo(ShareOptions(hasRequest = true, changesData = false))
         }
 
     @Test
@@ -130,7 +128,7 @@ class ApiTimingDetailsViewModelTest {
     @Test
     fun `sharing closes the sheet and hands over the curl command or the numbers`() =
         runTest {
-            repository.curl = "curl -X GET 'https://host'"
+            repository.exchange = exchange()
             repository.calls.value = listOf(apiCall(id = 2))
             viewModel.onEvent(ApiTimingDetailsUiEvent.ScreenOpened(callId = 2))
             advanceUntilIdle()
@@ -140,7 +138,9 @@ class ApiTimingDetailsViewModelTest {
                 assertThat(viewModel.uiState.value.shareOptions?.changesData).isFalse()
                 viewModel.onEvent(ApiTimingDetailsUiEvent.CopyCurlTapped)
                 assertThat(viewModel.uiState.value.shareOptions).isNull()
-                assertThat(awaitItem()).isEqualTo(ApiTimingDetailsUiEffect.CopyCurl("curl -X GET 'https://host'"))
+                val curl = (awaitItem() as ApiTimingDetailsUiEffect.CopyCurl).command
+                assertThat(curl).startsWith("curl -X GET 'https://host/v1/wallet?page=2'")
+                assertThat(curl).contains("-H 'Authorization: Bearer jwt-1'")
                 viewModel.onEvent(ApiTimingDetailsUiEvent.ShareTapped)
                 viewModel.onEvent(ApiTimingDetailsUiEvent.ShareTextTapped)
                 val shared = awaitItem() as ApiTimingDetailsUiEffect.ShareText

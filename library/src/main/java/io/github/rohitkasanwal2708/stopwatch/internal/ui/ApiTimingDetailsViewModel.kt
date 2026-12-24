@@ -3,6 +3,8 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
+import io.github.rohitkasanwal2708.stopwatch.internal.report.curlOf
 import io.github.rohitkasanwal2708.stopwatch.internal.report.runningWith
 import io.github.rohitkasanwal2708.stopwatch.internal.report.shareTextOf
 import io.github.rohitkasanwal2708.stopwatch.internal.report.summary
@@ -52,8 +54,6 @@ internal class ApiTimingDetailsViewModel(
         // The screen can come back, as after a rotation, while it already shows a newer call.
         if (openedCallId == callId) return
         openedCallId = callId
-        // After the system restored the app straight onto this screen, the list has not asked yet.
-        repository.load()
         observe(callId)
     }
 
@@ -69,12 +69,13 @@ internal class ApiTimingDetailsViewModel(
         val state = _uiState.value
         val api = state.call?.api ?: return
         if (!state.canRepeat || state.isBusy) return
+        val kept = state.exchange.takeUnless { repository.canRepeat(api) }
         // Set before the launch, so a double tap cannot send the call twice.
         _uiState.update { it.copy(isCallingAgain = true) }
         repeatJob =
             viewModelScope.launch {
                 val newestId = repository.calls.value.maxOfOrNull { it.id } ?: 0
-                repository.repeat(api)
+                if (kept != null) repository.repeat(kept) else repository.repeat(api)
                 // The call is recorded in the background, a moment after it ends.
                 val newCall =
                     withTimeoutOrNull(RECORD_TIMEOUT_MS) {
@@ -89,13 +90,14 @@ internal class ApiTimingDetailsViewModel(
     private fun callMore() {
         val api = _uiState.value.call?.api ?: return
         if (!_uiState.value.canRepeat || _uiState.value.isBusy) return
+        val kept = _uiState.value.exchange.takeUnless { repository.canRepeat(api) }
         // Set before the launch, so a double tap cannot start a second round.
         _uiState.update { it.copy(extraCall = 1) }
         repeatJob =
             viewModelScope.launch {
                 for (number in 1..EXTRA_CALLS) {
                     _uiState.update { it.copy(extraCall = number) }
-                    repository.repeat(api)
+                    if (kept != null) repository.repeat(kept) else repository.repeat(api)
                 }
                 _uiState.update { it.copy(extraCall = null) }
             }
@@ -105,15 +107,14 @@ internal class ApiTimingDetailsViewModel(
         val call = _uiState.value.call ?: return
         val options =
             ShareOptions(
-                hasRequest = repository.curlOf(call) != null,
+                hasRequest = _uiState.value.exchange != null,
                 changesData = !call.api.startsWith("GET ") && !call.api.startsWith("HEAD ") && !repository.canRepeat(call.api),
-                showsSensitiveHeaders = repository.showsSensitiveHeaders,
             )
         _uiState.update { it.copy(shareOptions = options) }
     }
 
     private fun copyCurl() {
-        val curl = _uiState.value.call?.let(repository::curlOf) ?: return
+        val curl = _uiState.value.exchange?.let(::curlOf) ?: return
         _uiState.update { it.copy(shareOptions = null) }
         _effects.trySend(ApiTimingDetailsUiEffect.CopyCurl(curl))
     }
@@ -129,7 +130,7 @@ internal class ApiTimingDetailsViewModel(
     private fun shareHar() {
         val call = _uiState.value.call ?: return
         _uiState.update { it.copy(shareOptions = null) }
-        _effects.trySend(ApiTimingDetailsUiEffect.ShareFile(SharedFile.har(repository.harOf(listOf(call)))))
+        viewModelScope.launch { _effects.trySend(ApiTimingDetailsUiEffect.ShareFile(SharedFile.har(repository.harOf(listOf(call))))) }
     }
 
     private fun observe(callId: Long) {
@@ -152,8 +153,24 @@ internal class ApiTimingDetailsViewModel(
                             canRepeat = repository.canRepeat(call.api),
                         )
                     }
+                    loadExchange(call.id)
                 }
             }
+    }
+
+    /**
+     * Reads what the call sent and got back. Again when the shown call changes, and while the
+     * answer's body was still being read when it was stored.
+     */
+    private suspend fun loadExchange(callId: Long) {
+        val shown = _uiState.value.exchange
+        if (shown != null && shown.callId == callId && shown.responseBody.note != BodyNote.NOT_READ) return
+        val exchange = repository.exchangeOf(callId)
+        _uiState.update {
+            if (it.call?.id != callId) return@update it
+            // A call from before the app restarted can be sent again from what is kept of it.
+            it.copy(exchange = exchange, canRepeat = it.canRepeat || exchange?.let(repository::canRepeat) == true)
+        }
     }
 
     companion object {

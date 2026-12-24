@@ -23,14 +23,13 @@ class ApiTimingsViewModelTest {
     private val wallet = RepeatableApi(api = "GET /v1/wallet", isLast = false)
 
     @Test
-    fun `opening the screen reads the saved calls once and calls no api`() =
+    fun `opening the screen shows the kept calls and calls no api`() =
         runTest {
             repository.calls.value = listOf(apiCall(id = 1))
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(1L)
             repository.calls.value = listOf(apiCall(id = 2), apiCall(id = 1))
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(2L, 1L).inOrder()
-            assertThat(repository.loads).isEqualTo(1)
             assertThat(repository.actions).isEmpty()
         }
 

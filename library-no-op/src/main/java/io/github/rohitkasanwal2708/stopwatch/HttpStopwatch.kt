@@ -1,7 +1,9 @@
 package io.github.rohitkasanwal2708.stopwatch
 
 import android.content.Context
+import android.content.Intent
 import okhttp3.EventListener
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 
 /**
@@ -10,17 +12,38 @@ import okhttp3.OkHttpClient
  */
 @Suppress("UNUSED_PARAMETER")
 object HttpStopwatch {
-    /** The app's own [delegate] unchanged, or a listener that does nothing. */
+    /** Always false here. */
     @JvmStatic
-    @JvmOverloads
-    fun eventListenerFactory(delegate: EventListener.Factory? = null): EventListener.Factory = delegate ?: NoListener
+    val isAvailable: Boolean
+        get() = false
+
+    /** Always false here. */
+    @JvmStatic
+    val isEnabled: Boolean
+        get() = false
+
+    /** Returns [builder] itself. */
+    @JvmStatic
+    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
 
     /** Returns [client] itself. */
     @JvmStatic
     fun attach(client: OkHttpClient): OkHttpClient = client
 
+    /** The app's own [delegate] unchanged, or a listener that does nothing. */
+    @JvmStatic
+    @JvmOverloads
+    fun eventListenerFactory(delegate: EventListener.Factory? = null): EventListener.Factory = delegate ?: NoListener
+
+    /** Passes every call on untouched. */
+    @JvmStatic
+    fun interceptor(): Interceptor = Interceptor { chain -> chain.proceed(chain.request()) }
+
     @JvmStatic
     fun configure(config: HttpStopwatchConfig) = Unit
+
+    @JvmStatic
+    fun setEnabled(enabled: Boolean) = Unit
 
     @JvmStatic
     fun mark(label: String) = Unit
@@ -28,6 +51,16 @@ object HttpStopwatch {
     /** Always false: there is no screen to open. */
     @JvmStatic
     fun open(context: Context): Boolean = false
+
+    /** Always null: there is no screen to open. */
+    @JvmStatic
+    fun intent(context: Context): Intent? = null
+
+    @JvmStatic
+    fun addListener(listener: HttpCallListener) = Unit
+
+    @JvmStatic
+    fun removeListener(listener: HttpCallListener) = Unit
 
     private object NoListener : EventListener.Factory {
         override fun create(call: okhttp3.Call): EventListener = EventListener.NONE

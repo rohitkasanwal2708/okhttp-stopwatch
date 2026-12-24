@@ -21,10 +21,7 @@ import okhttp3.Route
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Timeout
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -42,16 +39,13 @@ import javax.net.SocketFactory
  * machine, so read the times as a floor, not as what a phone shows.
  */
 class ListenerCostTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     @Test
     fun `the listener adds little to a call's own thread and the rest runs on the background lane`() {
         val lane = QueueLane()
         val config = HttpStopwatchConfig.Builder().build()
-        val store = TimingStore(lane = lane, file = { null }, config = { config })
+        val store = MemoryCallStore { config }
         val recorder = Recorder(config = { config }, store = store, lane = lane, networkName = { "Wi-Fi" }, log = { _, _ -> })
-        val profiled = ProfilerEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { recorder })
+        val profiled = StopwatchEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { recorder })
         val none = EventListener.Factory { EventListener.NONE }
         val calls = (0 until APIS).map { FakeCall(request(it)) }
 
@@ -90,7 +84,7 @@ class ListenerCostTest {
     }
 
     @Test
-    fun `a full buffer of real calls holds little memory and a small file`() {
+    fun `a full buffer of real calls holds little memory`() {
         val server = MockWebServer().apply { start() }
         val plain = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
         try {
@@ -98,44 +92,38 @@ class ListenerCostTest {
             // are made and used before the first measurement.
             traffic(plain, server, calls = APIS)
             val retained = ArrayList<Long>()
-            var fileBytes = 0L
             var kept = Triple(0, 0, 0)
             repeat(MEMORY_ROUNDS + 1) { round ->
                 val before = usedHeap()
                 val lane = DirectLane()
                 val config = HttpStopwatchConfig.Builder().build()
-                val file = File(folder.root, "calls-$round.json")
-                val store = TimingStore(lane = lane, file = { file }, config = { config })
+                val store = MemoryCallStore { config }
                 val recorder = Recorder(config = { config }, store = store, lane = lane, networkName = { "Wi-Fi" }, log = { _, _ -> })
                 val client = recorder.attach(plain)
                 traffic(client, server, calls = APIS * CALLS_PER_API)
-                lane.runDelayed()
                 val after = usedHeap()
                 // The first round also loads the profiler's classes; it is left out.
                 if (round > 0) retained += after - before
-                fileBytes = file.length()
                 kept = Triple(store.calls.value.size, store.calls.value.distinctBy { it.api }.size, recorder.calledApis().size)
                 // Read after the measurement, so everything above is still referenced during it.
-                assertThat(client.eventListenerFactory).isInstanceOf(ProfilerEventListenerFactory::class.java)
+                assertThat(client.eventListenerFactory).isInstanceOf(StopwatchEventListenerFactory::class.java)
             }
             println(
                 String.format(
                     Locale.US,
                     "HTTP Stopwatch memory (JVM, heap used after forced GC, %d rounds): about %.0f KB retained on average " +
-                        "(rounds: %s KB) with %d calls of %d APIs kept and the last request of %d APIs in memory; saved file %.1f KB",
+                        "(rounds: %s KB) with %d calls of %d APIs kept and the last request of %d APIs in memory",
                     MEMORY_ROUNDS,
                     retained.average() / BYTES_PER_KB,
                     retained.joinToString { String.format(Locale.US, "%.0f", it / BYTES_PER_KB) },
                     kept.first,
                     kept.second,
                     kept.third,
-                    fileBytes / BYTES_PER_KB,
                 ),
             )
-            assertThat(kept.first).isEqualTo(HttpStopwatchConfig.DEFAULT_MAX_CALLS)
+            assertThat(kept.first).isEqualTo(minOf(HttpStopwatchConfig.DEFAULT_MAX_CALLS, APIS * CALLS_PER_API))
             assertThat(kept.third).isEqualTo(KEPT_REQUESTS)
             assertThat(retained.average() / BYTES_PER_KB).isLessThan(MAX_RETAINED_KB)
-            assertThat(fileBytes / BYTES_PER_KB).isLessThan(MAX_FILE_KB)
         } finally {
             plain.connectionPool.evictAll()
             server.shutdown()
@@ -289,7 +277,6 @@ class ListenerCostTest {
         const val MAX_EXTRA_MICROS_ON_CALL_THREAD = 100.0
         const val MAX_MICROS_ON_LANE = 2_000.0
         const val MAX_RETAINED_KB = 2_048.0
-        const val MAX_FILE_KB = 200.0
 
         const val REQUEST_BODY = """{"items":[{"id":"sku-1042","quantity":2},{"id":"sku-2210","quantity":1}],"coupon":"WELCOME10","note":"leave at the door"}"""
         val ANSWER = """{"status":"ok","items":[""" + (1..20).joinToString(",") { """{"id":$it,"title":"Item $it","price":199}""" } + "]}"

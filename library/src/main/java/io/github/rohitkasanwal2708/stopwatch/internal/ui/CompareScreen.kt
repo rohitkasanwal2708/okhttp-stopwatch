@@ -62,7 +62,6 @@ internal fun CompareScreen(
     tabs: @Composable () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
-    LaunchedEffect(Unit) { repository.load() }
     val calls by repository.calls.collectAsStateWithLifecycle()
     var baseline by remember { mutableStateOf<Baseline?>(null) }
     var isLoaded by remember { mutableStateOf(false) }

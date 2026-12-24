@@ -2,6 +2,8 @@
 <resources>
     <!-- An app sets this to false in its own resources to hide the "HTTP Stopwatch" launcher icon. -->
     <bool name="httpstopwatch_show_launcher_icon">true</bool>
+    <!-- An app sets this to false to leave out the long-press shortcut on its own icon. -->
+    <bool name="httpstopwatch_show_shortcut">true</bool>
 
     <color name="httpstopwatch_page">#F9FBFF</color>
     <color name="httpstopwatch_launcher_background">#29368F</color>

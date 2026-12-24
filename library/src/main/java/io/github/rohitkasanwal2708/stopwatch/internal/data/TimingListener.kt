@@ -4,6 +4,7 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.EventListener
@@ -34,8 +35,25 @@ internal class TimingListener(
     private val isTokenRefresh: Boolean,
     private val onFinished: (TimingListener) -> Unit,
 ) : EventListener() {
-    private val startedAtMillis = System.currentTimeMillis()
-    private val id = startedAtMillis * IDS_PER_MILLI + sequence.incrementAndGet() % IDS_PER_MILLI
+    val startedAtMillis = System.currentTimeMillis()
+    val id = startedAtMillis * IDS_PER_MILLI + sequence.incrementAndGet() % IDS_PER_MILLI
+
+    /** True once the call has ended. Set on the call's thread, read on the lane. */
+    @Volatile
+    var isFinished = false
+        private set
+
+    /** What the body interceptor knows before the body is read: no body, not text, or not read yet. */
+    @Volatile
+    var bodyPlaceholder: BodyText? = null
+
+    // The four below are used on the background lane only.
+    var api: String? = null
+    var isIgnored = false
+    var isRecorded = false
+
+    /** The answer's body, when the app finished reading it before the call was recorded. */
+    var earlyBody: BodyText? = null
     private val startedAt = System.nanoTime()
     private val refreshesAtStart = tokenRefreshes.started.get()
     private val wasRefreshingAtStart = tokenRefreshes.running.get() > 0
@@ -75,7 +93,8 @@ internal class TimingListener(
     private var errorMessage: String? = null
 
     /** The answer's headers, kept by reference only; they are read on the background lane. */
-    private var answerHeaders: Headers? = null
+    var answerHeaders: Headers? = null
+        private set
 
     /** The last request that went out, with the headers the interceptors added. Dropped after [onFinished]. */
     var sentRequest: Request? = null
@@ -369,6 +388,7 @@ internal class TimingListener(
     private fun finish(failure: String?) {
         endedAt = now()
         error = failure
+        isFinished = true
         hadTokenRefresh = isTokenRefresh || wasRefreshingAtStart || tokenRefreshes.started.get() != refreshesAtStart
         if (isTokenRefresh) tokenRefreshes.onEnded()
         onFinished(this)

@@ -6,10 +6,12 @@ import io.github.rohitkasanwal2708.stopwatch.internal.Profiler
 import com.google.common.truth.Truth.assertThat
 import okhttp3.Call
 import okhttp3.EventListener
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 /** The public calls of the real library. The no-op library runs the same [PublicApiUsage]. */
 class HttpStopwatchTest {
@@ -18,17 +20,26 @@ class HttpStopwatchTest {
     @After
     fun tearDown() {
         Profiler.config = defaults
+        Profiler.enabledOverride = null
     }
 
     @Test
     fun `the defaults are the documented ones`() {
         val config = HttpStopwatchConfig.Builder().build()
         assertThat(config.enabled).isTrue()
-        assertThat(config.maxCalls).isEqualTo(50)
-        assertThat(config.maxCallsPerApi).isEqualTo(15)
-        assertThat(config.saveDelayMillis).isEqualTo(2_000)
-        assertThat(config.showSensitiveHeaders).isTrue()
-        assertThat(config.sensitiveHeaders).containsExactly("authorization", "cookie", "proxy-authorization", "set-cookie")
+        assertThat(config.maxCalls).isEqualTo(200)
+        assertThat(config.maxCallsPerApi).isEqualTo(50)
+        assertThat(config.keepForMillis).isEqualTo(TimeUnit.DAYS.toMillis(7))
+        assertThat(config.maxStorageBytes).isEqualTo(20L * 1024 * 1024)
+        assertThat(config.captureBodies).isTrue()
+        assertThat(config.maxBodyBytes).isEqualTo(250_000)
+        // The whole request is the point of a debug tool: nothing is hidden unless the app asks.
+        assertThat(config.redactedHeaders).isEmpty()
+        assertThat(config.redactedJsonFields).isEmpty()
+        assertThat(config.ignore).isNull()
+        assertThat(config.graphQlOperationNames).isFalse()
+        assertThat(config.notification).isFalse()
+        assertThat(HttpStopwatchConfig.LOGIN_HEADERS).containsExactly("authorization", "cookie", "proxy-authorization", "set-cookie")
         assertThat(config.logTag).isEqualTo("HttpStopwatch")
         assertThat(config.apiName).isNull()
         assertThat(config.safeToRepeat).isNull()
@@ -38,27 +49,61 @@ class HttpStopwatchTest {
     @Test
     fun `settings are taken over and odd numbers are brought into range`() {
         PublicApiUsage.configure()
-        assertThat(Profiler.config.sensitiveHeaders).contains("x-api-key")
+        assertThat(Profiler.config.redactedHeaders).containsAtLeast("x-api-key", "authorization")
+        assertThat(Profiler.config.redactedJsonFields).containsExactly("password", "otp")
         assertThat(Profiler.config.apiName).isNotNull()
-        val odd = HttpStopwatchConfig.Builder().maxCalls(0).maxCallsPerApi(-3).saveDelayMillis(-1).build()
-        assertThat(listOf(odd.maxCalls.toLong(), odd.maxCallsPerApi.toLong(), odd.saveDelayMillis)).containsExactly(1L, 1L, 0L).inOrder()
+        val odd = HttpStopwatchConfig.Builder().maxCalls(0).maxCallsPerApi(-3).maxBodyBytes(50_000_000).maxStorageBytes(-1).keepFor(1, TimeUnit.SECONDS).build()
+        assertThat(listOf(odd.maxCalls.toLong(), odd.maxCallsPerApi.toLong(), odd.maxBodyBytes, odd.maxStorageBytes, odd.keepForMillis))
+            .containsExactly(1L, 1L, 500_000L, 0L, 60_000L).inOrder()
+        val timings = PublicApiUsage.timingsOnly()
+        assertThat(timings.captureBodies).isFalse()
     }
 
     @Test
-    fun `attach keeps the client's pool and dispatcher and adds the listener once`() {
+    fun `attach keeps the client's pool and dispatcher and adds the listener and the body copier once`() {
         val client = OkHttpClient()
         val attached = PublicApiUsage.attach(client)
         assertThat(attached).isNotSameInstanceAs(client)
         assertThat(attached.connectionPool).isSameInstanceAs(client.connectionPool)
         assertThat(attached.dispatcher).isSameInstanceAs(client.dispatcher)
         assertThat(PublicApiUsage.attach(attached)).isSameInstanceAs(attached)
+        assertThat(attached.interceptors).hasSize(1)
     }
 
     @Test
-    fun `turned off, the client and the listener are the app's own and the screen does not open`() {
+    fun `one line on the builder adds the stopwatch and the app can go on building`() {
+        val mine = Interceptor { it.proceed(it.request()) }
+        val builder = PublicApiUsage.install(OkHttpClient.Builder().addInterceptor(mine))
+        val client = builder.callTimeout(3, TimeUnit.SECONDS).build()
+        assertThat(client.interceptors).hasSize(2)
+        assertThat(client.interceptors.first()).isSameInstanceAs(mine)
+        assertThat(client.callTimeoutMillis).isEqualTo(3_000)
+        assertThat(PublicApiUsage.oneLine().interceptors).hasSize(1)
+        // Built from the pieces by hand, it is the same stopwatch.
+        val byHand = OkHttpClient.Builder().eventListenerFactory(PublicApiUsage.plainListener()).addInterceptor(PublicApiUsage.interceptor()).build()
+        assertThat(PublicApiUsage.attach(byHand).interceptors).hasSize(1)
+        assertThat(PublicApiUsage.isAvailable()).isTrue()
+    }
+
+    @Test
+    fun `the app can turn it on and off while it runs, whatever the config says`() {
+        HttpStopwatch.configure(HttpStopwatchConfig.Builder().enabled(false).build())
+        assertThat(PublicApiUsage.isEnabled()).isFalse()
+        val client = PublicApiUsage.attach(OkHttpClient())
+        val call = client.newCall(Request.Builder().url("https://host/").build())
+        assertThat(client.eventListenerFactory.create(call)).isSameInstanceAs(EventListener.NONE)
+        PublicApiUsage.setEnabled(true)
+        assertThat(PublicApiUsage.isEnabled()).isTrue()
+        // The client that was attached while it was off is timed from now on.
+        assertThat(client.eventListenerFactory.create(call)).isNotSameInstanceAs(EventListener.NONE)
+        PublicApiUsage.setEnabled(false)
+        assertThat(client.eventListenerFactory.create(call)).isSameInstanceAs(EventListener.NONE)
+    }
+
+    @Test
+    fun `turned off, the listener is the app's own and the screen does not open`() {
         HttpStopwatch.configure(HttpStopwatchConfig.Builder().enabled(false).build())
         val client = OkHttpClient()
-        assertThat(PublicApiUsage.attach(client)).isSameInstanceAs(client)
         val theirs = object : EventListener() {}
         val call = client.newCall(Request.Builder().url("https://host/").build())
         assertThat(PublicApiUsage.listenerOver(EventListener.Factory { theirs }).create(call)).isSameInstanceAs(theirs)

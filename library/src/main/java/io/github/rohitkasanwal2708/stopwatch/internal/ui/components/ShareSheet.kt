@@ -20,8 +20,6 @@ internal fun ShareSheet(
                 stringResource(
                     when {
                         !options.hasRequest -> R.string.httpstopwatch_share_curl_missing
-                        !options.showsSensitiveHeaders && options.changesData -> R.string.httpstopwatch_share_curl_hidden_changes_data
-                        !options.showsSensitiveHeaders -> R.string.httpstopwatch_share_curl_hidden_note
                         options.changesData -> R.string.httpstopwatch_share_curl_changes_data
                         else -> R.string.httpstopwatch_share_curl_note
                     },

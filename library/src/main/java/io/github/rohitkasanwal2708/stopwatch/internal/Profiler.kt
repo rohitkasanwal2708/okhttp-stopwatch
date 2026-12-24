@@ -3,25 +3,42 @@ package io.github.rohitkasanwal2708.stopwatch.internal
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import io.github.rohitkasanwal2708.stopwatch.HttpCall
+import io.github.rohitkasanwal2708.stopwatch.HttpCallListener
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.internal.data.BackgroundLane
 import io.github.rohitkasanwal2708.stopwatch.internal.data.BaselineStore
+import io.github.rohitkasanwal2708.stopwatch.internal.data.BodyCaptureInterceptor
+import io.github.rohitkasanwal2708.stopwatch.internal.data.CallStore
 import io.github.rohitkasanwal2708.stopwatch.internal.data.Marks
+import io.github.rohitkasanwal2708.stopwatch.internal.data.MemoryCallStore
 import io.github.rohitkasanwal2708.stopwatch.internal.data.NetworkWatcher
 import io.github.rohitkasanwal2708.stopwatch.internal.data.Recorder
 import io.github.rohitkasanwal2708.stopwatch.internal.data.RecorderRepository
-import io.github.rohitkasanwal2708.stopwatch.internal.data.TimingStore
+import io.github.rohitkasanwal2708.stopwatch.internal.data.RoomCallStore
+import io.github.rohitkasanwal2708.stopwatch.internal.data.StopwatchEventListenerFactory
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.HttpStopwatchActivity
+import okhttp3.EventListener
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Everything the profiler keeps alive, made on first use: the first timed call or the first time
- * the screen opens. With the profiler turned off nothing here is ever created.
+ * Everything the stopwatch keeps alive, made on first use: the first timed call or the first time
+ * the screen opens. Nothing here does any work when the app starts.
  */
 internal object Profiler {
     @Volatile
     var config: HttpStopwatchConfig = HttpStopwatchConfig.Builder().build()
+
+    /** Set by `HttpStopwatch.setEnabled`. Null leaves it to the config. */
+    @Volatile
+    var enabledOverride: Boolean? = null
+
+    val isEnabled: Boolean
+        get() = enabledOverride ?: config.enabled
 
     /** Set by [HttpStopwatchInitProvider] before the app's own code runs. Null in a second process. */
     @Volatile
@@ -29,9 +46,10 @@ internal object Profiler {
 
     private val lane by lazy { BackgroundLane() }
 
-    private val store by lazy {
-        TimingStore(lane = lane, file = { appContext?.let { File(it.noBackupFilesDir, FILE_NAME) } }, config = { config })
-    }
+    /** The database where there is a context; without one the calls live in memory. */
+    private val store: CallStore by lazy { appContext?.let { RoomCallStore(it) { config } } ?: MemoryCallStore { config } }
+
+    private val callListeners = CopyOnWriteArrayList<HttpCallListener>()
 
     val recorder: Recorder by lazy {
         val watcher = NetworkWatcher { appContext }
@@ -40,13 +58,12 @@ internal object Profiler {
             store = store,
             lane = lane,
             networkName = watcher::name,
-            // This repo's lint sends app code to its own logger. The library stands alone, so it
-            // uses Android's Log; the line below is the one place it logs.
-            log = { tag, line -> Log.d(tag, line) }, // ktlint-disable ktlint-rules:no-log-usage
+            log = { tag, line -> Log.d(tag, line) },
+            onRecorded = ::onRecorded,
         )
     }
 
-    val repository: ProfilerRepository by lazy { RecorderRepository(recorder, store) { config } }
+    val repository: ProfilerRepository by lazy { RecorderRepository(recorder, store, lane) { config } }
 
     /** The medians saved with "Set baseline". The file is touched only from the Compare page. */
     val baseline by lazy { BaselineStore { appContext?.let { File(it.noBackupFilesDir, BASELINE_FILE_NAME) } } }
@@ -55,18 +72,66 @@ internal object Profiler {
     val marks by lazy { Marks() }
 
     fun mark(label: String) {
-        if (config.enabled) marks.add(label)
+        if (isEnabled) marks.add(label)
     }
 
-    fun attach(client: OkHttpClient): OkHttpClient = if (config.enabled) recorder.attach(client) else client
+    fun eventListenerFactory(delegate: EventListener.Factory?): EventListener.Factory =
+        StopwatchEventListenerFactory(delegate, isEnabled = { isEnabled }, recorder = { recorder })
+
+    fun interceptor(): Interceptor = BodyCaptureInterceptor(isEnabled = { isEnabled }, recorder = { recorder })
+
+    // Attached even while the stopwatch is off, so that turning it on later needs no new client.
+    fun attach(client: OkHttpClient): OkHttpClient = recorder.attach(client, isEnabled = { isEnabled })
+
+    fun intent(context: Context): Intent = Intent(context, HttpStopwatchActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     fun open(context: Context): Boolean {
-        if (!config.enabled) return false
-        return runCatching {
-            context.startActivity(Intent(context, HttpStopwatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
+        if (!isEnabled) return false
+        return runCatching { context.startActivity(intent(context)) }.isSuccess
     }
 
-    private const val FILE_NAME = "http_stopwatch_calls.json"
+    fun addListener(listener: HttpCallListener) {
+        callListeners.addIfAbsent(listener)
+    }
+
+    fun removeListener(listener: HttpCallListener) {
+        callListeners.remove(listener)
+    }
+
+    /** On the lane, after a call is stored. */
+    private fun onRecorded(
+        call: ApiCallTiming,
+        method: String,
+    ) {
+        if (callListeners.isNotEmpty()) {
+            val summary = call.toHttpCall(method)
+            // An app's listener that throws must not stop the others, or the stopwatch.
+            callListeners.forEach { runCatching { it.onCall(summary) } }
+        }
+        val context = appContext ?: return
+        Doors.addShortcutOnce(context)
+        if (config.notification) Doors.notify(context, call)
+    }
+
+    private fun ApiCallTiming.toHttpCall(method: String) =
+        HttpCall(
+            api = api,
+            method = method,
+            url = url,
+            status = httpStatus,
+            error = error,
+            startedAtMillis = startedAtMillis,
+            totalMillis = steps.total,
+            dnsMillis = steps.dns,
+            connectMillis = steps.connect,
+            tlsMillis = steps.tls,
+            sendMillis = steps.send,
+            waitMillis = steps.wait,
+            downloadMillis = steps.download,
+            connectionReused = steps.isAnsweredByServer && !steps.isNewConnection,
+            fromCache = outcome?.fromCache == true,
+            responseBytes = responseBytes,
+        )
+
     private const val BASELINE_FILE_NAME = "http_stopwatch_baseline.json"
 }

@@ -1,6 +1,8 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
+import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import org.json.JSONArray
 import org.json.JSONObject
@@ -8,24 +10,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** What is known of the request of a call: its method, and its headers when they are still in memory. */
-internal class HarRequest(
-    val method: String?,
-    /** Already without the values of the sensitive headers. Empty when the request is not kept. */
-    val headers: List<Pair<String, String>> = emptyList(),
-)
-
 /**
  * The calls as a HAR 1.2 file: the format Chrome DevTools, Firefox and Charles import (Network,
- * then "Import HAR file"). It holds times and sizes only: no bodies and no query strings. Made
- * only when the tester shares it.
+ * then "Import HAR file"). It holds the times and sizes, and for a call whose request and answer
+ * are kept also the headers and the bodies. The values of the login headers are always hidden: a
+ * file gets passed on. Made only when the tester shares it.
  */
 internal fun harOf(
     calls: List<ApiCallTiming>,
-    requestOf: (ApiCallTiming) -> HarRequest? = { null },
+    exchangeOf: (ApiCallTiming) -> Exchange? = { null },
 ): String {
     val entries = JSONArray()
-    calls.sortedWith(compareBy({ it.startedAtMillis }, { it.id })).forEach { entries.put(it.toHarEntry(requestOf(it))) }
+    calls.sortedWith(compareBy({ it.startedAtMillis }, { it.id })).forEach { entries.put(it.toHarEntry(exchangeOf(it))) }
     val log =
         JSONObject()
             .put("version", "1.2")
@@ -35,7 +31,7 @@ internal fun harOf(
     return JSONObject().put("log", log).toString()
 }
 
-private fun ApiCallTiming.toHarEntry(request: HarRequest?): JSONObject {
+private fun ApiCallTiming.toHarEntry(exchange: Exchange?): JSONObject {
     val timings = harTimings()
     val protocol = connection.substringBefore(',').trim().takeIf { it.isNotEmpty() && !it.startsWith("none") }.orEmpty()
     val entry =
@@ -46,14 +42,15 @@ private fun ApiCallTiming.toHarEntry(request: HarRequest?): JSONObject {
             .put(
                 "request",
                 JSONObject()
-                    .put("method", request?.method ?: methodFromName())
-                    .put("url", url)
+                    .put("method", exchange?.method?.takeIf { it.isNotEmpty() } ?: methodFromName())
+                    .put("url", exchange?.url ?: url)
                     .put("httpVersion", protocol)
                     .put("cookies", JSONArray())
-                    .put("headers", headersJson(request?.headers.orEmpty()))
+                    .put("headers", headersJson(exchange?.requestHeaders.orEmpty().withoutLogins()))
                     .put("queryString", JSONArray())
+                    .putOpt("postData", exchange?.requestBody?.let { body -> body.text?.let { JSONObject().put("mimeType", body.contentType.orEmpty()).put("text", it) } })
                     .put("headersSize", -1)
-                    .put("bodySize", -1),
+                    .put("bodySize", exchange?.requestBody?.bytes ?: -1),
             )
             .put(
                 "response",
@@ -62,9 +59,14 @@ private fun ApiCallTiming.toHarEntry(request: HarRequest?): JSONObject {
                     .put("statusText", error.orEmpty())
                     .put("httpVersion", protocol)
                     .put("cookies", JSONArray())
-                    .put("headers", headersJson(answerHeaders()))
-                    // The size of the unpacked body is not known: the body is never read by the profiler.
-                    .put("content", JSONObject().put("size", 0).put("mimeType", "x-unknown"))
+                    .put("headers", headersJson(exchange?.responseHeaders?.takeIf { it.isNotEmpty() }?.withoutLogins() ?: answerHeaders()))
+                    .put(
+                        "content",
+                        JSONObject()
+                            .put("size", exchange?.responseBody?.text?.length ?: 0)
+                            .put("mimeType", exchange?.responseBody?.contentType ?: "x-unknown")
+                            .putOpt("text", exchange?.responseBody?.text),
+                    )
                     .put("redirectURL", "")
                     .put("headersSize", -1)
                     .put("bodySize", responseBytes ?: -1)
@@ -144,10 +146,14 @@ private fun ApiCallTiming.harComment(): String =
 /** "GET /v1/wallet" starts with its method. An app that names its APIs differently gets GET. */
 private fun ApiCallTiming.methodFromName(): String = api.substringBefore(' ').takeIf { it in METHODS } ?: "GET"
 
+private fun List<Pair<String, String>>.withoutLogins(): List<Pair<String, String>> =
+    map { (name, value) -> name to if (name.lowercase(Locale.US) in HttpStopwatchConfig.LOGIN_HEADERS) HIDDEN_VALUE else value }
+
 private fun headersJson(headers: List<Pair<String, String>>): JSONArray =
     JSONArray().apply { headers.forEach { (name, value) -> put(JSONObject().put("name", name).put("value", value)) } }
 
 private const val NOT_APPLICABLE = -1
+private const val HIDDEN_VALUE = "<hidden>"
 private val TIMING_NAMES = listOf("blocked", "dns", "connect", "send", "wait", "receive")
 private val METHODS = setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 private val SERVER_ADDRESS = Regex("server ([0-9A-Fa-f.:]+)")

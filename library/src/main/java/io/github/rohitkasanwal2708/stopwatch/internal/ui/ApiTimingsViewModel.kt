@@ -27,8 +27,6 @@ internal class ApiTimingsViewModel(
         get() = repository.calls.value.size
 
     init {
-        // The saved calls are read only now, when someone looks at them.
-        repository.load()
         viewModelScope.launch {
             repository.calls.collect { _uiState.update { it.showing(it.filter) } }
         }
@@ -45,7 +43,11 @@ internal class ApiTimingsViewModel(
             is ApiTimingsUiEvent.QuickFilterTapped ->
                 _uiState.update { it.showing(it.filter, quick = event.filter.takeIf { tapped -> tapped != it.quick }) }
             ApiTimingsUiEvent.ShareTapped -> _uiState.update { it.copy(isExportOpen = true) }
-            ApiTimingsUiEvent.ExportHarTapped -> share(SharedFile.har(repository.harOf(repository.calls.value)))
+            ApiTimingsUiEvent.ExportHarTapped -> {
+                // The sheet closes at once; the file is read from the store in the background.
+                _uiState.update { it.copy(isExportOpen = false) }
+                viewModelScope.launch { share(SharedFile.har(repository.harOf(repository.calls.value))) }
+            }
             ApiTimingsUiEvent.ExportCsvTapped -> share(SharedFile.csv(csvOf(repository.calls.value)))
             ApiTimingsUiEvent.CloseConnectionTapped ->
                 _uiState.update { it.copy(repeatableApis = repository.repeatableApis()) }
