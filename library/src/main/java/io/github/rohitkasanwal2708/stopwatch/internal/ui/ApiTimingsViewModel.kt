@@ -30,12 +30,16 @@ internal class ApiTimingsViewModel(
         viewModelScope.launch {
             repository.calls.collect { _uiState.update { it.showing(it.filter) } }
         }
+        viewModelScope.launch {
+            repository.running.collect { running -> _uiState.update { it.copy(running = running) } }
+        }
     }
 
     fun onEvent(event: ApiTimingsUiEvent) {
         when (event) {
             is ApiTimingsUiEvent.CallTapped -> _effects.trySend(ApiTimingsUiEffect.OpenDetails(event.callId))
             ApiTimingsUiEvent.ClearTapped -> repository.clear()
+            is ApiTimingsUiEvent.SearchChanged -> _uiState.update { it.showing(it.filter, query = event.text) }
             ApiTimingsUiEvent.FilterTapped -> _uiState.update { it.copy(isFilterOpen = true) }
             is ApiTimingsUiEvent.FilterPicked -> _uiState.update { it.showing(event.api).copy(isFilterOpen = false) }
             ApiTimingsUiEvent.SortTapped ->
@@ -67,12 +71,18 @@ internal class ApiTimingsViewModel(
         filter: String?,
         sort: CallSort = this.sort,
         quick: QuickFilter? = this.quick,
+        query: String = this.query,
     ): ApiTimingsUiState {
         val all = repository.calls.value
         val apis = all.map { it.api }.distinct().sorted()
         // Gone from the list, as after "Clear list": show everything rather than nothing.
         val api = filter.takeIf { it in apis }
-        val ofApi = if (api == null) all else all.filter { it.api == api }
+        val word = query.trim()
+        val ofApi =
+            all.filter { call ->
+                (api == null || call.api == api) &&
+                    (word.isEmpty() || listOf(call.api, call.url, call.httpStatus?.toString(), call.error).any { it?.contains(word, ignoreCase = true) == true })
+            }
         val slowMillis = repository.slowCallMillis
         val slow = ofApi.filter { it.isSlow(slowMillis) }
         val failed = ofApi.filter { it.isFailed }
@@ -87,6 +97,7 @@ internal class ApiTimingsViewModel(
             calls = if (sort == CallSort.SLOWEST) shown.sortedByDescending { it.steps.total } else shown,
             apis = apis,
             filter = api,
+            query = query,
             canCloseConnections = repository.canCloseConnections,
             sort = sort,
             quick = quick,
@@ -103,7 +114,7 @@ internal class ApiTimingsViewModel(
             // The new call must be seen landing on top, so a filter on another API goes,
             // and so do the order and the quick filter that could hide it.
             val filter = it.filter.takeIf { filter -> api == null || api == filter }
-            val shown = if (api == null) it.showing(filter) else it.showing(filter, sort = CallSort.NEWEST, quick = null)
+            val shown = if (api == null) it.showing(filter) else it.showing(filter, sort = CallSort.NEWEST, quick = null, query = "")
             shown.copy(repeatableApis = null, isWorking = true)
         }
         viewModelScope.launch {

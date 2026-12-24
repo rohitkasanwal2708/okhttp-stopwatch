@@ -2,8 +2,13 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
+import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
 
 internal data class ApiTimingsUiState(
+    /** What the search box holds; the list shows the calls whose API, URL, status or error has it. */
+    val query: String = "",
+    /** Calls that have started and not ended yet. */
+    val running: List<RunningCall> = emptyList(),
     /** Newest first; only those of [filter] when there is one. */
     val calls: List<ApiCallTiming> = emptyList(),
     /** Every API in the saved calls, by name. */
@@ -36,6 +41,8 @@ internal sealed interface ApiTimingsUiEvent {
     data class CallTapped(val callId: Long) : ApiTimingsUiEvent
 
     data object ClearTapped : ApiTimingsUiEvent
+
+    data class SearchChanged(val text: String) : ApiTimingsUiEvent
 
     data object FilterTapped : ApiTimingsUiEvent
 

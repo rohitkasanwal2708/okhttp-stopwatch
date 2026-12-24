@@ -33,7 +33,7 @@ object HttpStopwatch {
      * before `build()`: a listener or DNS that is set after it replaces the stopwatch's.
      */
     @JvmStatic
-    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = attach(builder.build()).newBuilder()
+    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = Profiler.install(builder)
 
     /**
      * Returns [client] with the stopwatch added; it keeps the same connection pool, dispatcher,

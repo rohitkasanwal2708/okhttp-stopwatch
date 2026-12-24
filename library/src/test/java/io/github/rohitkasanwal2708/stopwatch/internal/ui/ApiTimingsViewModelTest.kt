@@ -2,6 +2,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 
 import app.cash.turbine.test
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
+import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.FakeProfilerRepository
 import io.github.rohitkasanwal2708.stopwatch.testutils.MainDispatcherRule
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
@@ -132,6 +133,31 @@ class ApiTimingsViewModelTest {
             assertThat(viewModel.uiState.value.sort).isEqualTo(CallSort.NEWEST)
             assertThat(viewModel.uiState.value.quick).isNull()
             advanceUntilIdle()
+        }
+
+    @Test
+    fun `the search box narrows the list by api, url, status or error, and running calls are shown`() =
+        runTest {
+            repository.calls.value =
+                listOf(apiCall(id = 3, api = "GET /v1/home"), apiCall(id = 2, httpStatus = 503), apiCall(id = 1, httpStatus = null, error = "timeout"))
+            advanceUntilIdle()
+            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("HOME"))
+            assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(3L)
+            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("503"))
+            assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(2L)
+            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged(" timeout "))
+            assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(1L)
+            assertThat(viewModel.uiState.value.failedCalls).isEqualTo(1)
+            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("nothing"))
+            assertThat(viewModel.uiState.value.calls).isEmpty()
+            // Still offered while nothing matches, so the search can be changed.
+            assertThat(viewModel.uiState.value.apis).isNotEmpty()
+            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged(""))
+            assertThat(viewModel.uiState.value.calls).hasSize(3)
+
+            repository.running.value = listOf(RunningCall(id = 9, startedAtMillis = 9, api = "GET /v1/slow", url = "https://host/v1/slow"))
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.running.single().api).isEqualTo("GET /v1/slow")
         }
 
     @Test

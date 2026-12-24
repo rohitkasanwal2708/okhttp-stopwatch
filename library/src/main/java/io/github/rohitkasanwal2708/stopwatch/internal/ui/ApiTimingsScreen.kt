@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SearchField
 import io.github.rohitkasanwal2708.stopwatch.R
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
@@ -175,10 +177,35 @@ internal fun ApiTimingsContent(
         if (state.apis.size > 1) {
             FilterRow(filter = state.filter, calls = state.calls.size, onClick = { onEvent(ApiTimingsUiEvent.FilterTapped) })
         }
+        if (state.apis.isNotEmpty()) {
+            SearchField(
+                text = state.query,
+                hint = stringResource(R.string.httpstopwatch_list_search),
+                onChange = { onEvent(ApiTimingsUiEvent.SearchChanged(it)) },
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
         if (state.allCalls > 0) QuickFilterRow(state = state, onEvent = onEvent, modifier = Modifier.padding(bottom = 12.dp))
+        if (state.running.isNotEmpty()) {
+            Text(
+                text = pluralStringResource(R.plurals.httpstopwatch_list_running, state.running.size, state.running.size, state.running.first().api),
+                style = ProfilerType.labelSmallMedium,
+                color = ProfilerColors.accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            )
+        }
         if (state.calls.isEmpty()) {
             Text(
-                text = stringResource(if (state.allCalls > 0) R.string.httpstopwatch_list_empty_quick else R.string.httpstopwatch_list_empty),
+                text =
+                stringResource(
+                    when {
+                        state.allCalls > 0 -> R.string.httpstopwatch_list_empty_quick
+                        state.query.isNotBlank() -> R.string.httpstopwatch_list_empty_search
+                        else -> R.string.httpstopwatch_list_empty
+                    },
+                ),
                 style = ProfilerType.bodySmallMedium,
                 color = ProfilerColors.textSecondary,
                 textAlign = TextAlign.Center,

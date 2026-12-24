@@ -646,6 +646,19 @@ class RecorderTest {
     }
 
     @Test
+    fun `a client built from an installed builder can have its connections closed although nobody attached it`() {
+        val other = Recorder(config = { config }, store = store, lane = lane, networkName = { null }, log = { _, _ -> })
+        val built = other.attach(OkHttpClient.Builder().build(), keep = true).newBuilder().build()
+        System.gc()
+        server.enqueue(MockResponse().setBody("{}"))
+        built.newCall(request("v1/wallet")).execute().use { it.body?.string() }
+        assertThat(built.connectionPool.connectionCount()).isEqualTo(1)
+        assertThat(other.hasClients()).isTrue()
+        assertThat(runBlocking { other.closeConnections() }).isTrue()
+        assertThat(built.connectionPool.connectionCount()).isEqualTo(0)
+    }
+
+    @Test
     fun `an app's own DNS is left alone`() {
         val own =
             object : Dns {

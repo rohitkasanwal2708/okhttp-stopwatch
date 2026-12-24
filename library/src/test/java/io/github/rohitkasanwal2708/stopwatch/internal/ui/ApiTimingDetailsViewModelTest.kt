@@ -5,6 +5,8 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
 import io.github.rohitkasanwal2708.stopwatch.internal.report.toLines
 import io.github.rohitkasanwal2708.stopwatch.testutils.FakeProfilerRepository
 import io.github.rohitkasanwal2708.stopwatch.testutils.MainDispatcherRule
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
+import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.exchange
 import com.google.common.truth.Truth.assertThat
@@ -123,6 +125,41 @@ class ApiTimingDetailsViewModelTest {
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.call?.id).isEqualTo(2)
             assertThat(viewModel.uiState.value.summary?.countedCalls).isEqualTo(15)
+        }
+
+    @Test
+    fun `the request and answer of the shown call are read once, and a kept read can be sent again after a restart`() =
+        runTest {
+            repository.exchange = exchange()
+            repository.canRepeatKept = true
+            repository.calls.value = listOf(apiCall(id = 2))
+            viewModel.onEvent(ApiTimingDetailsUiEvent.ScreenOpened(callId = 2))
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.exchange).isEqualTo(exchange(callId = 2))
+            // The app has not called this API since it started: only what is kept can be sent.
+            assertThat(viewModel.uiState.value.canRepeat).isTrue()
+            repository.calls.value = listOf(apiCall(id = 3, api = "GET /v1/rewards"), apiCall(id = 2))
+            advanceUntilIdle()
+            assertThat(repository.exchangeReads).isEqualTo(1)
+
+            viewModel.onEvent(ApiTimingDetailsUiEvent.TabSelected(DetailsTab.RESPONSE))
+            assertThat(viewModel.uiState.value.tab).isEqualTo(DetailsTab.RESPONSE)
+            viewModel.onEvent(ApiTimingDetailsUiEvent.CallAgainTapped)
+            advanceUntilIdle()
+            assertThat(repository.actions).containsExactly("kept https://host/v1/wallet?page=2")
+        }
+
+    @Test
+    fun `a body that was still being read is asked for again when the list changes`() =
+        runTest {
+            repository.exchange = exchange(responseBody = BodyText(null, BodyNote.NOT_READ))
+            repository.calls.value = listOf(apiCall(id = 2))
+            viewModel.onEvent(ApiTimingDetailsUiEvent.ScreenOpened(callId = 2))
+            advanceUntilIdle()
+            repository.exchange = exchange()
+            repository.calls.value = listOf(apiCall(id = 3, api = "GET /v1/rewards"), apiCall(id = 2))
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.exchange?.responseBody?.note).isEqualTo(BodyNote.COMPLETE)
         }
 
     @Test

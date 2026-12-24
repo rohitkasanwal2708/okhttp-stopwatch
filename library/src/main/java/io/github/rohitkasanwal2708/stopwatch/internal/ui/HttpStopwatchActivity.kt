@@ -26,8 +26,8 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
 /** The profiler's one window: its pages, and the details of the call that was tapped. */
 internal class HttpStopwatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The page is always light, so the system bars get dark icons whatever the phone's theme.
-        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        // The page is light or dark with the phone, and the system bars' icons follow it.
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         setContent {

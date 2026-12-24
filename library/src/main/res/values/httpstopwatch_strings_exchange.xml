@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="httpstopwatch_details_tab_timing" translatable="false">Timing</string>
+    <string name="httpstopwatch_details_tab_request" translatable="false">Request</string>
+    <string name="httpstopwatch_details_tab_response" translatable="false">Response</string>
+
+    <string name="httpstopwatch_exchange_missing" translatable="false">Nothing of this call\'s request and answer is kept.</string>
+    <string name="httpstopwatch_exchange_no_answer" translatable="false">No answer came back.</string>
+    <string name="httpstopwatch_exchange_headers" translatable="false">Headers (%1$d)</string>
+    <string name="httpstopwatch_exchange_body" translatable="false">Body</string>
+    <string name="httpstopwatch_exchange_copy" translatable="false">Copy</string>
+    <string name="httpstopwatch_exchange_copied" translatable="false">Copied</string>
+    <string name="httpstopwatch_exchange_search" translatable="false">Find in body</string>
+    <string name="httpstopwatch_exchange_matches" translatable="false">%1$d of %2$d</string>
+    <string name="httpstopwatch_exchange_no_match" translatable="false">Not found</string>
+    <string name="httpstopwatch_exchange_previous" translatable="false">Previous match</string>
+    <string name="httpstopwatch_exchange_next" translatable="false">Next match</string>
+    <string name="httpstopwatch_exchange_clear" translatable="false">Clear</string>
+
+    <string name="httpstopwatch_body_empty" translatable="false">No body.</string>
+    <string name="httpstopwatch_body_cut" translatable="false">Only the first part is kept. The whole body was %1$s.</string>
+    <string name="httpstopwatch_body_cut_unknown" translatable="false">Only the first part is kept.</string>
+    <string name="httpstopwatch_body_not_text" translatable="false">Not text, so it is not kept.</string>
+    <string name="httpstopwatch_body_not_read" translatable="false">The app did not read this body.</string>
+    <string name="httpstopwatch_body_one_shot" translatable="false">This body can be written only once, so it was not copied.</string>
+    <string name="httpstopwatch_body_encoded" translatable="false">Packed in a way that is not unpacked here.</string>
+    <string name="httpstopwatch_body_off" translatable="false">Bodies are turned off in the settings.</string>
+    <string name="httpstopwatch_body_not_captured" translatable="false">Not kept: this client has the timing listener only. Add HttpStopwatch.interceptor() to see bodies.</string>
+    <string name="httpstopwatch_body_removed" translatable="false">Removed to stay under the storage limit.</string>
+
+    <string name="httpstopwatch_list_search" translatable="false">Search path, status or error</string>
+    <string name="httpstopwatch_list_empty_search" translatable="false">No call matches</string>
+    <plurals name="httpstopwatch_list_running" translatable="false">
+        <item quantity="one">%1$d call running: %2$s</item>
+        <item quantity="other">%1$d calls running: %2$s</item>
+    </plurals>
+
+    <string name="httpstopwatch_hints_title" translatable="false">Hints</string>
+    <string name="httpstopwatch_hints_none" translatable="false">Nothing stands out in the kept calls.</string>
+</resources>

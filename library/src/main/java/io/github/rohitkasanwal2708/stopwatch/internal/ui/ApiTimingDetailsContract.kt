@@ -6,13 +6,21 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.report.TimingLine
 
-/** The two ways the details screen shows the same calls. */
+/** What of a call the details screen shows. */
+internal enum class DetailsTab {
+    TIMING,
+    REQUEST,
+    RESPONSE,
+}
+
+/** The two ways the timing is shown. */
 internal enum class TimingView {
     GRAPH,
     NUMBERS,
 }
 
 internal data class ApiTimingDetailsUiState(
+    val tab: DetailsTab = DetailsTab.TIMING,
     val view: TimingView = TimingView.GRAPH,
     val call: ApiCallTiming? = null,
     val lines: List<TimingLine> = emptyList(),
@@ -50,6 +58,8 @@ internal sealed interface ApiTimingDetailsUiEvent {
 
     /** Back to the list: repeated calls that are still running stop. */
     data object ScreenClosed : ApiTimingDetailsUiEvent
+
+    data class TabSelected(val tab: DetailsTab) : ApiTimingDetailsUiEvent
 
     data class ViewSelected(val view: TimingView) : ApiTimingDetailsUiEvent
 

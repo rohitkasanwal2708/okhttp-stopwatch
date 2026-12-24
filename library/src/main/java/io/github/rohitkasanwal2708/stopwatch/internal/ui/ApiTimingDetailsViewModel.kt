@@ -39,6 +39,7 @@ internal class ApiTimingDetailsViewModel(
         when (event) {
             is ApiTimingDetailsUiEvent.ScreenOpened -> onScreenOpened(event.callId)
             ApiTimingDetailsUiEvent.ScreenClosed -> onScreenClosed()
+            is ApiTimingDetailsUiEvent.TabSelected -> _uiState.update { it.copy(tab = event.tab) }
             is ApiTimingDetailsUiEvent.ViewSelected -> _uiState.update { it.copy(view = event.view) }
             ApiTimingDetailsUiEvent.CallAgainTapped -> callAgain()
             ApiTimingDetailsUiEvent.CallMoreTapped -> callMore()
@@ -150,7 +151,10 @@ internal class ApiTimingDetailsViewModel(
                             allApisSummary = calls.summary(),
                             totalsByApi = calls.totalsByApi(),
                             runningTogether = together,
-                            canRepeat = repository.canRepeat(call.api),
+                            // From the app's last request to this API, or from what is kept of this call.
+                            canRepeat =
+                            repository.canRepeat(call.api) ||
+                                it.exchange?.takeIf { kept -> kept.callId == call.id }?.let(repository::canRepeat) == true,
                         )
                     }
                     loadExchange(call.id)

@@ -38,6 +38,12 @@ internal class Recorder(
     /** Clients from `HttpStopwatch.attach`. Weak, so a client the app let go of is not kept alive. */
     private val clients = mutableListOf<WeakReference<OkHttpClient>>()
 
+    /**
+     * Clients made for `install(builder)`. The app never holds these: it builds its own client from
+     * the builder, with the same pool and dispatcher. So they are held here, the last few of them.
+     */
+    private val installed = ArrayDeque<OkHttpClient>()
+
     /** Last call per API; the newest is last. Memory only, for "Call again". */
     private val lastCalls = LinkedHashMap<String, LastCall>()
 
@@ -62,12 +68,13 @@ internal class Recorder(
         client: OkHttpClient,
         dns: FreshDns = FreshDns(),
         isEnabled: () -> Boolean = { true },
+        keep: Boolean = false,
     ): OkHttpClient {
         val current = client.eventListenerFactory
         val hasListener = current is StopwatchEventListenerFactory
         val hasInterceptor = client.interceptors.any { it is BodyCaptureInterceptor }
         // Attached before: adding the listener again would count every call twice.
-        if (hasListener && hasInterceptor) return client.also(::rememberClient)
+        if (hasListener && hasInterceptor) return client.also { rememberClient(it, keep) }
         val builder = client.newBuilder()
         if (!hasListener) builder.eventListenerFactory(StopwatchEventListenerFactory(current, isEnabled, recorder = { this }))
         // Last of the app's interceptors, so it sees the answer before any of them changes it.
@@ -75,15 +82,21 @@ internal class Recorder(
         // An app with a DNS of its own (DNS over HTTPS, say) keeps it untouched.
         if (client.dns === Dns.SYSTEM) builder.dns(dns)
         // newBuilder() keeps the connection pool and the dispatcher, so this is still the one client.
-        return builder.build().also(::rememberClient)
+        return builder.build().also { rememberClient(it, keep) }
     }
 
-    private fun rememberClient(client: OkHttpClient) =
-        synchronized(clients) {
-            clients.removeAll { it.get() == null || it.get() === client }
-            clients += WeakReference(client)
-            while (clients.size > MAX_CLIENTS) clients.removeAt(0)
+    private fun rememberClient(
+        client: OkHttpClient,
+        keep: Boolean,
+    ) = synchronized(clients) {
+        clients.removeAll { it.get() == null || it.get() === client }
+        clients += WeakReference(client)
+        while (clients.size > MAX_CLIENTS) clients.removeAt(0)
+        if (keep) {
+            installed.addLast(client)
+            while (installed.size > MAX_CLIENTS) installed.removeFirst()
         }
+    }
 
     /** False when no client was attached, and then the connections cannot be reached. */
     fun hasClients(): Boolean = attachedClients().isNotEmpty()

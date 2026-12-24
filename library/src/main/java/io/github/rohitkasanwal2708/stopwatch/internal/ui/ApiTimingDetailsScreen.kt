@@ -57,6 +57,7 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.BackHeader
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CallAgainButton
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CallGraphCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CallMoreButton
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ExchangeView
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.GraphLegend
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.RunningTogetherCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SegmentedControl
@@ -83,7 +84,7 @@ internal fun ApiTimingDetailsScreen(
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ApiTimingDetailsUiEffect.CopyCurl -> context.copyCurl(effect.command)
+                is ApiTimingDetailsUiEffect.CopyCurl -> context.copySensitive(effect.command)
                 is ApiTimingDetailsUiEffect.ShareText -> context.shareText(effect.text)
                 is ApiTimingDetailsUiEffect.ShareFile -> context.shareFile(effect.file)
             }
@@ -124,6 +125,61 @@ internal fun ApiTimingDetailsContent(
             )
         }
         SegmentedControl(
+            options = DetailsTab.entries,
+            selected = state.tab,
+            onSelected = { onEvent(ApiTimingDetailsUiEvent.TabSelected(it)) },
+            label = {
+                stringResource(
+                    when (it) {
+                        DetailsTab.TIMING -> R.string.httpstopwatch_details_tab_timing
+                        DetailsTab.REQUEST -> R.string.httpstopwatch_details_tab_request
+                        DetailsTab.RESPONSE -> R.string.httpstopwatch_details_tab_response
+                    },
+                )
+            },
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        val context = LocalContext.current
+        when (state.tab) {
+            DetailsTab.TIMING -> TimingTab(state, onEvent, Modifier.weight(1f))
+            DetailsTab.REQUEST ->
+                state.exchange?.let { kept ->
+                    ExchangeView(
+                        firstLine = "${kept.method} ${kept.url}",
+                        headers = kept.requestHeaders,
+                        body = kept.requestBody,
+                        onCopy = context::copySensitive,
+                        modifier = Modifier.weight(1f),
+                    )
+                } ?: NothingKept(R.string.httpstopwatch_exchange_missing)
+            DetailsTab.RESPONSE -> {
+                val kept = state.exchange
+                val call = state.call
+                when {
+                    kept == null -> NothingKept(R.string.httpstopwatch_exchange_missing)
+                    call?.httpStatus == null -> NothingKept(R.string.httpstopwatch_exchange_no_answer, call?.error)
+                    else ->
+                        ExchangeView(
+                            firstLine = listOfNotNull(call.httpStatus.toString(), call.connection.substringBefore(',').takeIf { it.isNotBlank() }).joinToString("  ·  "),
+                            headers = kept.responseHeaders,
+                            body = kept.responseBody,
+                            onCopy = context::copySensitive,
+                            modifier = Modifier.weight(1f),
+                        )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimingTab(
+    state: ApiTimingDetailsUiState,
+    onEvent: (ApiTimingDetailsUiEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        SegmentedControl(
             options = TimingView.entries,
             selected = state.view,
             onSelected = { onEvent(ApiTimingDetailsUiEvent.ViewSelected(it)) },
@@ -135,7 +191,7 @@ internal fun ApiTimingDetailsContent(
                     },
                 )
             },
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
         // Each view starts at its own top.
         key(state.view) {
@@ -156,6 +212,20 @@ internal fun ApiTimingDetailsContent(
             }
         }
     }
+}
+
+@Composable
+private fun NothingKept(
+    @StringRes message: Int,
+    detail: String? = null,
+) {
+    Text(
+        text = listOfNotNull(stringResource(message), detail).joinToString("\n"),
+        style = ProfilerType.bodySmallMedium,
+        color = ProfilerColors.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+    )
 }
 
 @Composable
@@ -244,9 +314,9 @@ internal fun ShareButton(
     }
 }
 
-private fun Context.copyCurl(command: String) {
-    val clip = ClipData.newPlainText("cURL", command)
-    // Keeps a login token, if the app chose to show one, out of the clipboard preview.
+private fun Context.copySensitive(text: String) {
+    val clip = ClipData.newPlainText("HTTP Stopwatch", text)
+    // A command or a body can hold a login token: this keeps it out of the clipboard preview.
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
     // Android 13 and later show their own message.

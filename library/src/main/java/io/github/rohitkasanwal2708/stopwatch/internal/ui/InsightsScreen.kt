@@ -23,7 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.rohitkasanwal2708.stopwatch.internal.report.Hint
+import io.github.rohitkasanwal2708.stopwatch.internal.report.hints
 import io.github.rohitkasanwal2708.stopwatch.R
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
@@ -60,11 +63,15 @@ internal fun InsightsScreen(
     // After the system restored the app straight onto this page, nothing has asked for the saved calls yet.
     val calls by repository.calls.collectAsStateWithLifecycle()
     val insights = remember(calls) { calls.insights() }
-    ProfilerPage(tabs = tabs, onBack = onNavigateBack) { InsightsContent(insights) }
+    val hints = remember(calls) { calls.hints() }
+    ProfilerPage(tabs = tabs, onBack = onNavigateBack) { InsightsContent(insights, hints) }
 }
 
 @Composable
-private fun InsightsContent(insights: Insights) {
+private fun InsightsContent(
+    insights: Insights,
+    hints: List<Hint> = emptyList(),
+) {
     if (insights.calls == 0) {
         Text(
             text = stringResource(R.string.httpstopwatch_list_empty),
@@ -76,10 +83,25 @@ private fun InsightsContent(insights: Insights) {
         return
     }
     TimeSharesCard(insights)
+    HintsCard(hints)
     if (insights.slowest.isNotEmpty()) SlowestCard(insights)
     FailuresCard(insights)
     ConnectionsCard(insights)
     if (insights.callsWithSize > 0) DataCard(insights)
+}
+
+/** What stands out in the kept calls, the most costly first. */
+@Composable
+private fun HintsCard(hints: List<Hint>) {
+    TimingCard(title = stringResource(R.string.httpstopwatch_hints_title)) {
+        if (hints.isEmpty()) TimingNote(stringResource(R.string.httpstopwatch_hints_none))
+        hints.forEach { hint ->
+            Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = hint.title, style = ProfilerType.bodySmallMedium, color = ProfilerColors.textPrimary)
+                Text(text = hint.detail, style = ProfilerType.labelSmallMedium, color = ProfilerColors.textLabel)
+            }
+        }
+    }
 }
 
 /** The one headline of the page: all the time spent in calls, and the four places it went. */

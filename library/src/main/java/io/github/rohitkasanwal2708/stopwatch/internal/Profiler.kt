@@ -83,6 +83,9 @@ internal object Profiler {
     // Attached even while the stopwatch is off, so that turning it on later needs no new client.
     fun attach(client: OkHttpClient): OkHttpClient = recorder.attach(client, isEnabled = { isEnabled })
 
+    /** For a builder: the app builds its own client from the result, so the one made here is kept to reach the connections. */
+    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = recorder.attach(builder.build(), isEnabled = { isEnabled }, keep = true).newBuilder()
+
     fun intent(context: Context): Intent = Intent(context, HttpStopwatchActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     fun open(context: Context): Boolean {
