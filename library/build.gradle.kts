@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    `maven-publish`
+    alias(libs.plugins.maven.publish)
 }
 
 android {
@@ -42,12 +42,6 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-
-    publishing {
-        singleVariant("release") {
-            withSourcesJar()
-        }
-    }
 }
 
 
@@ -81,11 +75,9 @@ dependencies {
     testImplementation(libs.json)
 }
 
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            artifactId = "okhttp-stopwatch"
-            afterEvaluate { from(components["release"]) }
-        }
-    }
+mavenPublishing {
+    // Uploads to the Central Portal; the release itself is a click there, or publishAndReleaseToMavenCentral.
+    publishToMavenCentral()
+    // Central wants signed files. Without a key, as for publishToMavenLocal, nothing is signed.
+    if (listOf("signing.keyId", "signingInMemoryKey").any { providers.gradleProperty(it).isPresent }) signAllPublications()
 }
