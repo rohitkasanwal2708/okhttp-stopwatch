@@ -3,7 +3,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 import app.cash.turbine.test
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
-import io.github.rohitkasanwal2708.stopwatch.testutils.FakeProfilerRepository
+import io.github.rohitkasanwal2708.stopwatch.testutils.FakeStopwatchRepository
 import io.github.rohitkasanwal2708.stopwatch.testutils.MainDispatcherRule
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps
@@ -14,12 +14,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
-class ApiTimingsViewModelTest {
+class CallsViewModelTest {
     @get:Rule
     internal val mainDispatcherRule = MainDispatcherRule()
 
-    private val repository = FakeProfilerRepository()
-    private val viewModel by lazy { ApiTimingsViewModel(repository) }
+    private val repository = FakeStopwatchRepository()
+    private val viewModel by lazy { CallsViewModel(repository) }
     private val home = RepeatableApi(api = "GET /v1/home", isLast = true)
     private val wallet = RepeatableApi(api = "GET /v1/wallet", isLast = false)
 
@@ -50,8 +50,8 @@ class ApiTimingsViewModelTest {
     fun `a row opens its details`() =
         runTest {
             viewModel.effects.test {
-                viewModel.onEvent(ApiTimingsUiEvent.CallTapped(callId = 5))
-                assertThat(awaitItem()).isEqualTo(ApiTimingsUiEffect.OpenDetails(callId = 5))
+                viewModel.onEvent(CallsUiEvent.CallTapped(callId = 5))
+                assertThat(awaitItem()).isEqualTo(CallsUiEffect.OpenDetails(callId = 5))
             }
         }
 
@@ -65,14 +65,14 @@ class ApiTimingsViewModelTest {
                     apiCall(id = 2, steps = apiSteps(total = 300.0)),
                     apiCall(id = 1, steps = apiSteps(total = 1_500.0)),
                 )
-            viewModel.onEvent(ApiTimingsUiEvent.SortTapped)
+            viewModel.onEvent(CallsUiEvent.SortTapped)
             assertThat(viewModel.uiState.value.sort).isEqualTo(CallSort.SLOWEST)
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(1L, 3L, 4L, 2L).inOrder()
             // A call that arrives is sorted in.
             repository.calls.value = listOf(apiCall(id = 5, steps = apiSteps(total = 1_000.0))) + repository.calls.value
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(1L, 5L, 3L, 4L, 2L).inOrder()
-            viewModel.onEvent(ApiTimingsUiEvent.SortTapped)
+            viewModel.onEvent(CallsUiEvent.SortTapped)
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(5L, 4L, 3L, 2L, 1L).inOrder()
         }
 
@@ -93,12 +93,12 @@ class ApiTimingsViewModelTest {
             assertThat(all.slowCalls).isEqualTo(2)
             assertThat(all.failedCalls).isEqualTo(2)
 
-            viewModel.onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.SLOW))
+            viewModel.onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.SLOW))
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(3L, 1L).inOrder()
-            viewModel.onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
+            viewModel.onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
             assertThat(viewModel.uiState.value.quick).isEqualTo(QuickFilter.FAILED)
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(2L, 1L).inOrder()
-            viewModel.onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
+            viewModel.onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
             assertThat(viewModel.uiState.value.quick).isNull()
             assertThat(viewModel.uiState.value.calls).hasSize(4)
         }
@@ -112,8 +112,8 @@ class ApiTimingsViewModelTest {
                     apiCall(id = 2, api = "GET /v1/wallet"),
                     apiCall(id = 1, api = "GET /v1/wallet", httpStatus = 404),
                 )
-            viewModel.onEvent(ApiTimingsUiEvent.FilterPicked("GET /v1/wallet"))
-            viewModel.onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.SLOW))
+            viewModel.onEvent(CallsUiEvent.FilterPicked("GET /v1/wallet"))
+            viewModel.onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.SLOW))
             val state = viewModel.uiState.value
             assertThat(state.calls).isEmpty()
             assertThat(state.allCalls).isEqualTo(2)
@@ -127,9 +127,9 @@ class ApiTimingsViewModelTest {
         runTest {
             repository.apis = listOf(home)
             repository.calls.value = listOf(apiCall(id = 1, api = home.api, httpStatus = 500))
-            viewModel.onEvent(ApiTimingsUiEvent.SortTapped)
-            viewModel.onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
-            viewModel.onEvent(ApiTimingsUiEvent.RepeatTapped(home))
+            viewModel.onEvent(CallsUiEvent.SortTapped)
+            viewModel.onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.FAILED))
+            viewModel.onEvent(CallsUiEvent.RepeatTapped(home))
             assertThat(viewModel.uiState.value.sort).isEqualTo(CallSort.NEWEST)
             assertThat(viewModel.uiState.value.quick).isNull()
             advanceUntilIdle()
@@ -141,18 +141,18 @@ class ApiTimingsViewModelTest {
             repository.calls.value =
                 listOf(apiCall(id = 3, api = "GET /v1/home"), apiCall(id = 2, httpStatus = 503), apiCall(id = 1, httpStatus = null, error = "timeout"))
             advanceUntilIdle()
-            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("HOME"))
+            viewModel.onEvent(CallsUiEvent.SearchChanged("HOME"))
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(3L)
-            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("503"))
+            viewModel.onEvent(CallsUiEvent.SearchChanged("503"))
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(2L)
-            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged(" timeout "))
+            viewModel.onEvent(CallsUiEvent.SearchChanged(" timeout "))
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(1L)
             assertThat(viewModel.uiState.value.failedCalls).isEqualTo(1)
-            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged("nothing"))
+            viewModel.onEvent(CallsUiEvent.SearchChanged("nothing"))
             assertThat(viewModel.uiState.value.calls).isEmpty()
             // Still offered while nothing matches, so the search can be changed.
             assertThat(viewModel.uiState.value.apis).isNotEmpty()
-            viewModel.onEvent(ApiTimingsUiEvent.SearchChanged(""))
+            viewModel.onEvent(CallsUiEvent.SearchChanged(""))
             assertThat(viewModel.uiState.value.calls).hasSize(3)
 
             repository.running.value = listOf(RunningCall(id = 9, startedAtMillis = 9, api = "GET /v1/slow", url = "https://host/v1/slow"))
@@ -164,16 +164,16 @@ class ApiTimingsViewModelTest {
     fun `sharing as har hands over every kept call, whatever the list is filtered to`() =
         runTest {
             repository.calls.value = listOf(apiCall(id = 2, api = "GET /v1/home"), apiCall(id = 1))
-            viewModel.onEvent(ApiTimingsUiEvent.FilterPicked("GET /v1/home"))
+            viewModel.onEvent(CallsUiEvent.FilterPicked("GET /v1/home"))
             viewModel.effects.test {
-                viewModel.onEvent(ApiTimingsUiEvent.ShareTapped)
+                viewModel.onEvent(CallsUiEvent.ShareTapped)
                 assertThat(viewModel.uiState.value.isExportOpen).isTrue()
                 assertThat(viewModel.keptCalls).isEqualTo(2)
-                viewModel.onEvent(ApiTimingsUiEvent.ExportHarTapped)
+                viewModel.onEvent(CallsUiEvent.ExportHarTapped)
                 assertThat(viewModel.uiState.value.isExportOpen).isFalse()
-                assertThat(awaitItem()).isEqualTo(ApiTimingsUiEffect.ShareFile(SharedFile(extension = "har", text = "har of [2, 1]")))
-                viewModel.onEvent(ApiTimingsUiEvent.ShareTapped)
-                viewModel.onEvent(ApiTimingsUiEvent.SheetDismissed)
+                assertThat(awaitItem()).isEqualTo(CallsUiEffect.ShareFile(SharedFile(extension = "har", text = "har of [2, 1]")))
+                viewModel.onEvent(CallsUiEvent.ShareTapped)
+                viewModel.onEvent(CallsUiEvent.SheetDismissed)
                 assertThat(viewModel.uiState.value.isExportOpen).isFalse()
             }
         }
@@ -183,10 +183,10 @@ class ApiTimingsViewModelTest {
         runTest {
             repository.calls.value = listOf(apiCall(id = 2, api = "GET /v1/home"), apiCall(id = 1))
             viewModel.effects.test {
-                viewModel.onEvent(ApiTimingsUiEvent.ShareTapped)
-                viewModel.onEvent(ApiTimingsUiEvent.ExportCsvTapped)
+                viewModel.onEvent(CallsUiEvent.ShareTapped)
+                viewModel.onEvent(CallsUiEvent.ExportCsvTapped)
                 assertThat(viewModel.uiState.value.isExportOpen).isFalse()
-                val file = (awaitItem() as ApiTimingsUiEffect.ShareFile).file
+                val file = (awaitItem() as CallsUiEffect.ShareFile).file
                 assertThat(file.extension).isEqualTo("csv")
                 assertThat(file.text.trim().lines()).hasSize(3)
             }
@@ -196,7 +196,7 @@ class ApiTimingsViewModelTest {
     fun `clear empties the list`() =
         runTest {
             repository.calls.value = listOf(apiCall())
-            viewModel.onEvent(ApiTimingsUiEvent.ClearTapped)
+            viewModel.onEvent(CallsUiEvent.ClearTapped)
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.calls).isEmpty()
         }
@@ -205,9 +205,9 @@ class ApiTimingsViewModelTest {
     fun `picking an api closes the connection first and then calls it`() =
         runTest {
             repository.apis = listOf(home, wallet)
-            viewModel.onEvent(ApiTimingsUiEvent.CloseConnectionTapped)
+            viewModel.onEvent(CallsUiEvent.CloseConnectionTapped)
             assertThat(viewModel.uiState.value.repeatableApis).containsExactly(home, wallet).inOrder()
-            viewModel.onEvent(ApiTimingsUiEvent.RepeatTapped(home))
+            viewModel.onEvent(CallsUiEvent.RepeatTapped(home))
             assertThat(viewModel.uiState.value.repeatableApis).isNull()
             assertThat(viewModel.uiState.value.isWorking).isTrue()
             advanceUntilIdle()
@@ -219,8 +219,8 @@ class ApiTimingsViewModelTest {
     fun `only close calls nothing and says it is closed`() =
         runTest {
             viewModel.effects.test {
-                viewModel.onEvent(ApiTimingsUiEvent.OnlyCloseTapped)
-                assertThat(awaitItem()).isEqualTo(ApiTimingsUiEffect.ShowConnectionClosed)
+                viewModel.onEvent(CallsUiEvent.OnlyCloseTapped)
+                assertThat(awaitItem()).isEqualTo(CallsUiEffect.ShowConnectionClosed)
             }
             assertThat(repository.actions).containsExactly("close")
         }
@@ -230,8 +230,8 @@ class ApiTimingsViewModelTest {
         runTest {
             repository.closes = false
             viewModel.effects.test {
-                viewModel.onEvent(ApiTimingsUiEvent.RepeatTapped(home))
-                assertThat(awaitItem()).isEqualTo(ApiTimingsUiEffect.ShowConnectionStillOpen)
+                viewModel.onEvent(CallsUiEvent.RepeatTapped(home))
+                assertThat(awaitItem()).isEqualTo(CallsUiEffect.ShowConnectionStillOpen)
             }
             assertThat(repository.actions).containsExactly("close", "GET /v1/home").inOrder()
         }
@@ -241,9 +241,9 @@ class ApiTimingsViewModelTest {
         runTest {
             val gate = CompletableDeferred<Unit>()
             repository.closeGate = gate
-            viewModel.onEvent(ApiTimingsUiEvent.RepeatTapped(home))
+            viewModel.onEvent(CallsUiEvent.RepeatTapped(home))
             advanceUntilIdle()
-            viewModel.onEvent(ApiTimingsUiEvent.OnlyCloseTapped)
+            viewModel.onEvent(CallsUiEvent.OnlyCloseTapped)
             gate.complete(Unit)
             advanceUntilIdle()
             assertThat(repository.actions).containsExactly("close", "GET /v1/home").inOrder()
@@ -252,9 +252,9 @@ class ApiTimingsViewModelTest {
     @Test
     fun `dismissing takes the sheets down`() =
         runTest {
-            viewModel.onEvent(ApiTimingsUiEvent.CloseConnectionTapped)
-            viewModel.onEvent(ApiTimingsUiEvent.FilterTapped)
-            viewModel.onEvent(ApiTimingsUiEvent.SheetDismissed)
+            viewModel.onEvent(CallsUiEvent.CloseConnectionTapped)
+            viewModel.onEvent(CallsUiEvent.FilterTapped)
+            viewModel.onEvent(CallsUiEvent.SheetDismissed)
             assertThat(viewModel.uiState.value.repeatableApis).isNull()
             assertThat(viewModel.uiState.value.isFilterOpen).isFalse()
         }
@@ -264,9 +264,9 @@ class ApiTimingsViewModelTest {
         runTest {
             repository.calls.value = listOf(apiCall(id = 3, api = "POST /v1/home"), apiCall(id = 2), apiCall(id = 1))
             assertThat(viewModel.uiState.value.apis).containsExactly("GET /v1/wallet", "POST /v1/home").inOrder()
-            viewModel.onEvent(ApiTimingsUiEvent.FilterTapped)
+            viewModel.onEvent(CallsUiEvent.FilterTapped)
             assertThat(viewModel.uiState.value.isFilterOpen).isTrue()
-            viewModel.onEvent(ApiTimingsUiEvent.FilterPicked("GET /v1/wallet"))
+            viewModel.onEvent(CallsUiEvent.FilterPicked("GET /v1/wallet"))
             assertThat(viewModel.uiState.value.isFilterOpen).isFalse()
             assertThat(viewModel.uiState.value.calls.map { it.id }).containsExactly(2L, 1L).inOrder()
             repository.calls.value = listOf(apiCall(id = 4, api = "POST /v1/home"))
@@ -279,11 +279,11 @@ class ApiTimingsViewModelTest {
     fun `calling another api drops the filter so the new call is seen`() =
         runTest {
             repository.calls.value = listOf(apiCall(id = 2, api = "GET /v1/home"), apiCall(id = 1))
-            viewModel.onEvent(ApiTimingsUiEvent.FilterPicked("GET /v1/wallet"))
-            viewModel.onEvent(ApiTimingsUiEvent.OnlyCloseTapped)
+            viewModel.onEvent(CallsUiEvent.FilterPicked("GET /v1/wallet"))
+            viewModel.onEvent(CallsUiEvent.OnlyCloseTapped)
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.filter).isEqualTo("GET /v1/wallet")
-            viewModel.onEvent(ApiTimingsUiEvent.RepeatTapped(home))
+            viewModel.onEvent(CallsUiEvent.RepeatTapped(home))
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.filter).isNull()
         }

@@ -5,7 +5,7 @@ import okhttp3.EventListener
 
 /**
  * Adds the stopwatch's listener to each call, in front of the app's own [delegate] if it has one.
- * [recorder] is asked for only when the stopwatch is on, so a profiler that is off creates nothing.
+ * [recorder] is asked for only when the stopwatch is on, so a stopwatch that is off creates nothing.
  */
 internal class StopwatchEventListenerFactory(
     private val delegate: EventListener.Factory?,

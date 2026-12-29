@@ -15,7 +15,7 @@ import java.io.EOFException
 import java.io.IOException
 import java.util.Locale
 
-/** Turns headers and bodies into the text that is stored. All of it runs on the background lane. */
+/** Turns headers and bodies into the text that is stored. All of it runs on the background queue. */
 internal object Bodies {
     const val HIDDEN = "<hidden>"
 

@@ -2,7 +2,7 @@ package io.github.rohitkasanwal2708.stopwatch
 
 import android.content.ContextWrapper
 import io.github.rohitkasanwal2708.stopwatch.apicheck.PublicApiUsage
-import io.github.rohitkasanwal2708.stopwatch.internal.Profiler
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchCore
 import com.google.common.truth.Truth.assertThat
 import okhttp3.Call
 import okhttp3.EventListener
@@ -15,12 +15,12 @@ import java.util.concurrent.TimeUnit
 
 /** The public calls of the real library. The no-op library runs the same [PublicApiUsage]. */
 class HttpStopwatchTest {
-    private val defaults = Profiler.config
+    private val defaults = StopwatchCore.config
 
     @After
     fun tearDown() {
-        Profiler.config = defaults
-        Profiler.enabledOverride = null
+        StopwatchCore.config = defaults
+        StopwatchCore.enabledOverride = null
     }
 
     @Test
@@ -38,20 +38,20 @@ class HttpStopwatchTest {
         assertThat(config.redactedJsonFields).isEmpty()
         assertThat(config.ignore).isNull()
         assertThat(config.graphQlOperationNames).isFalse()
-        assertThat(config.notification).isFalse()
+        assertThat(config.showNotification).isFalse()
         assertThat(HttpStopwatchConfig.LOGIN_HEADERS).containsExactly("authorization", "cookie", "proxy-authorization", "set-cookie")
         assertThat(config.logTag).isEqualTo("HttpStopwatch")
-        assertThat(config.apiName).isNull()
+        assertThat(config.apiNamer).isNull()
         assertThat(config.safeToRepeat).isNull()
-        assertThat(config.tokenRefresh).isNull()
+        assertThat(config.tokenRefreshRequests).isNull()
     }
 
     @Test
     fun `settings are taken over and odd numbers are brought into range`() {
         PublicApiUsage.configure()
-        assertThat(Profiler.config.redactedHeaders).containsAtLeast("x-api-key", "authorization")
-        assertThat(Profiler.config.redactedJsonFields).containsExactly("password", "otp")
-        assertThat(Profiler.config.apiName).isNotNull()
+        assertThat(StopwatchCore.config.redactedHeaders).containsAtLeast("x-api-key", "authorization")
+        assertThat(StopwatchCore.config.redactedJsonFields).containsExactly("password", "otp")
+        assertThat(StopwatchCore.config.apiNamer).isNotNull()
         val odd = HttpStopwatchConfig.Builder().maxCalls(0).maxCallsPerApi(-3).maxBodyBytes(50_000_000).maxStorageBytes(-1).keepFor(1, TimeUnit.SECONDS).build()
         assertThat(listOf(odd.maxCalls.toLong(), odd.maxCallsPerApi.toLong(), odd.maxBodyBytes, odd.maxStorageBytes, odd.keepForMillis))
             .containsExactly(1L, 1L, 500_000L, 0L, 60_000L).inOrder()
@@ -73,7 +73,7 @@ class HttpStopwatchTest {
     @Test
     fun `one line on the builder adds the stopwatch and the app can go on building`() {
         val mine = Interceptor { it.proceed(it.request()) }
-        val builder = PublicApiUsage.install(OkHttpClient.Builder().addInterceptor(mine))
+        val builder = PublicApiUsage.addTo(OkHttpClient.Builder().addInterceptor(mine))
         val client = builder.callTimeout(3, TimeUnit.SECONDS).build()
         assertThat(client.interceptors).hasSize(2)
         assertThat(client.interceptors.first()).isSameInstanceAs(mine)
@@ -112,17 +112,17 @@ class HttpStopwatchTest {
     }
 
     @Test
-    fun `a mark is kept while the profiler is on and dropped while it is off`() {
-        val before = Profiler.marks.all().size
+    fun `a mark is kept while the stopwatch is on and dropped while it is off`() {
+        val before = StopwatchCore.repository.marks().size
         PublicApiUsage.mark()
-        assertThat(Profiler.marks.all().drop(before).map { it.label }).containsExactly("Home opened")
+        assertThat(StopwatchCore.repository.marks().drop(before).map { it.label }).containsExactly("Home opened")
         HttpStopwatch.configure(HttpStopwatchConfig.Builder().enabled(false).build())
         PublicApiUsage.mark()
-        assertThat(Profiler.marks.all()).hasSize(before + 1)
+        assertThat(StopwatchCore.repository.marks()).hasSize(before + 1)
     }
 
     @Test
-    fun `turned on, the listener is the profiler's and wraps the app's own`() {
+    fun `turned on, the listener is the stopwatch's and wraps the app's own`() {
         var created = 0
         val own =
             object : EventListener.Factory {

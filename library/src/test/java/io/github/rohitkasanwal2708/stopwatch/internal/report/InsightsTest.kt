@@ -1,6 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps
 import com.google.common.truth.Truth.assertThat
@@ -23,7 +23,7 @@ class InsightsTest {
 
     @Test
     fun `a call that failed while connecting still adds up`() {
-        val failed = ApiTimingSteps(dns = 30.0, beforeRequest = 5.0, afterAnswer = 0.0, total = 10_000.0)
+        val failed = StepTimes(dns = 30.0, beforeRequest = 5.0, afterAnswer = 0.0, total = 10_000.0)
         val insights = listOf(apiCall(httpStatus = null, error = "SocketTimeoutException", steps = failed)).insights()
         assertThat(insights.shares.sumOf { it.millis }).isEqualTo(10_000.0)
         assertThat(insights.shares.first().millis).isEqualTo(30.0)
@@ -94,7 +94,7 @@ class InsightsTest {
 
     @Test
     fun `no calls give empty numbers`() {
-        val insights = emptyList<io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming>().insights()
+        val insights = emptyList<io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming>().insights()
         assertThat(insights.calls).isEqualTo(0)
         assertThat(insights.totalMillis).isEqualTo(0.0)
         assertThat(insights.largest).isNull()

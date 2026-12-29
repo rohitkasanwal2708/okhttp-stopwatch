@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** One place where work runs one piece after the other, away from the thread of the API call. */
-internal interface Lane {
+internal interface WorkQueue {
     /** False when too much work is already waiting, and then [task] is dropped. */
     fun post(task: () -> Unit): Boolean
 
@@ -19,12 +19,12 @@ internal interface Lane {
 
 /**
  * A single low-priority thread that goes away when it has nothing to do. At most [capacity] tasks
- * wait: under a flood of calls the profiler drops timings, it never grows or slows the app.
+ * wait: under a flood of calls the stopwatch drops timings, it never grows or slows the app.
  */
-internal class BackgroundLane(private val capacity: Int = CAPACITY) : Lane {
+internal class BackgroundQueue(private val capacity: Int = CAPACITY) : WorkQueue {
     private val waiting = AtomicInteger()
     private val executor =
-        ScheduledThreadPoolExecutor(1, LaneThreads).apply {
+        ScheduledThreadPoolExecutor(1, QueueThreads).apply {
             setKeepAliveTime(IDLE_SECONDS, TimeUnit.SECONDS)
             allowCoreThreadTimeOut(true)
             removeOnCancelPolicy = true
@@ -50,12 +50,12 @@ internal class BackgroundLane(private val capacity: Int = CAPACITY) : Lane {
         return { scheduled.cancel(false) }
     }
 
-    /** A profiler bug must never take the app down with it. */
+    /** A stopwatch bug must never take the app down with it. */
     private fun runSafely(task: () -> Unit) {
         runCatching(task)
     }
 
-    private object LaneThreads : ThreadFactory {
+    private object QueueThreads : ThreadFactory {
         override fun newThread(runnable: Runnable): Thread =
             Thread(runnable, "http-stopwatch").apply {
                 isDaemon = true

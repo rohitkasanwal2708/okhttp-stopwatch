@@ -14,7 +14,7 @@ import java.io.IOException
 
 /**
  * Lets the app that the tester shares an export with read that one file. It serves only files in
- * the profiler's own cache folder, read-only, and only to an app that was handed the link. It does
+ * the stopwatch's own cache folder, read-only, and only to an app that was handed the link. It does
  * nothing when the app starts; a file is written only when the tester taps a share option.
  */
 internal class HttpStopwatchFileProvider : ContentProvider() {

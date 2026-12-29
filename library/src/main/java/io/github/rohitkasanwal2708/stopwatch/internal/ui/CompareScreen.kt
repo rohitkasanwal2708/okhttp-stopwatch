@@ -22,11 +22,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
-import io.github.rohitkasanwal2708.stopwatch.internal.data.BaselineStore
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.report.ApiChange
-import io.github.rohitkasanwal2708.stopwatch.internal.report.ApiMedian
-import io.github.rohitkasanwal2708.stopwatch.internal.report.Baseline
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiMedian
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
 import io.github.rohitkasanwal2708.stopwatch.internal.report.Comparison
 import io.github.rohitkasanwal2708.stopwatch.internal.report.compareWith
 import io.github.rohitkasanwal2708.stopwatch.internal.report.mediansByApi
@@ -34,17 +33,15 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.BAR_GAP
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CardTitle
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.GraphCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.Headline
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ProfilerPage
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.StopwatchPage
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TextButton
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimeBar
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingNote
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.shortMillis
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
-import kotlinx.coroutines.Dispatchers
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,8 +54,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun CompareScreen(
-    repository: ProfilerRepository,
-    store: BaselineStore,
+    repository: StopwatchRepository,
     tabs: @Composable () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -66,24 +62,24 @@ internal fun CompareScreen(
     var baseline by remember { mutableStateOf<Baseline?>(null) }
     var isLoaded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(store) {
-        baseline = withContext(Dispatchers.IO) { store.read() }
+    LaunchedEffect(repository) {
+        baseline = repository.baseline()
         isLoaded = true
     }
     val medians = remember(calls) { calls.mediansByApi() }
     val comparison = remember(calls, baseline) { baseline?.let { calls.compareWith(it) } }
-    ProfilerPage(tabs = tabs, onBack = onNavigateBack) {
-        if (!isLoaded) return@ProfilerPage
+    StopwatchPage(tabs = tabs, onBack = onNavigateBack) {
+        if (!isLoaded) return@StopwatchPage
         CompareContent(
             comparison = comparison,
             apisNow = medians.size,
             onSet = {
                 val next = Baseline(savedAtMillis = System.currentTimeMillis(), apis = medians)
-                scope.launch { if (withContext(Dispatchers.IO) { store.save(next) }) baseline = next }
+                scope.launch { if (repository.saveBaseline(next)) baseline = next }
             },
             onClear = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { store.clear() }
+                    repository.clearBaseline()
                     baseline = null
                 }
             },
@@ -107,8 +103,8 @@ private fun CompareContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = pluralStringResource(R.plurals.httpstopwatch_compare_apis_now, apisNow, apisNow),
-                    style = ProfilerType.bodySmallMedium,
-                    color = ProfilerColors.textLabel,
+                    style = StopwatchType.bodySmallMedium,
+                    color = StopwatchColors.textLabel,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(text = stringResource(R.string.httpstopwatch_compare_set), isEnabled = apisNow > 0, onClick = onSet)
@@ -166,12 +162,12 @@ private fun ChangeRow(
 ) {
     val percent = change.changePercent
     Column(verticalArrangement = Arrangement.spacedBy(BAR_GAP)) {
-        Text(text = change.api, style = ProfilerType.bodySmallMedium, color = ProfilerColors.textLabel)
+        Text(text = change.api, style = StopwatchType.bodySmallMedium, color = StopwatchColors.textLabel)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.httpstopwatch_compare_before_after, shortMillis(change.before?.median), shortMillis(change.after?.median)),
-                style = ProfilerType.bodySmallMedium,
-                color = ProfilerColors.textPrimary,
+                style = StopwatchType.bodySmallMedium,
+                color = StopwatchColors.textPrimary,
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -181,13 +177,13 @@ private fun ChangeRow(
                     change.after == null -> stringResource(R.string.httpstopwatch_compare_not_called)
                     else -> stringResource(R.string.httpstopwatch_compare_not_in_baseline)
                 },
-                style = ProfilerType.bodySmallSemiBold,
+                style = StopwatchType.bodySmallSemiBold,
                 // Slower is the one thing here that needs to be noticed.
-                color = if (percent != null && percent >= SLOWER_PERCENT) ProfilerColors.error else ProfilerColors.textSecondary,
+                color = if (percent != null && percent >= SLOWER_PERCENT) StopwatchColors.error else StopwatchColors.textSecondary,
             )
         }
-        change.before?.let { TimeBar(average = it.median / scale, color = ProfilerColors.chartRequestLight) }
-        change.after?.let { TimeBar(average = it.median / scale, color = ProfilerColors.accent) }
+        change.before?.let { TimeBar(average = it.median / scale, color = StopwatchColors.chartRequestLight) }
+        change.after?.let { TimeBar(average = it.median / scale, color = StopwatchColors.accent) }
     }
 }
 
@@ -224,8 +220,8 @@ private fun CompareContentPreview() {
             beforeMillis = 950.0,
             afterMillis = 762.0,
         )
-    ProfilerTheme {
-        Column(modifier = Modifier.background(ProfilerColors.page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    StopwatchTheme {
+        Column(modifier = Modifier.background(StopwatchColors.page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CompareContent(comparison = comparison, apisNow = 3, onSet = {}, onClear = {})
             CompareContent(comparison = null, apisNow = 3, onSet = {}, onClear = {})
         }

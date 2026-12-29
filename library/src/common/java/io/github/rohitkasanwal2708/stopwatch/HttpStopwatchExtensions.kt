@@ -8,4 +8,4 @@ import okhttp3.OkHttpClient
  * val client = OkHttpClient.Builder().addHttpStopwatch().build()
  * ```
  */
-fun OkHttpClient.Builder.addHttpStopwatch(): OkHttpClient.Builder = HttpStopwatch.install(this)
+public fun OkHttpClient.Builder.addHttpStopwatch(): OkHttpClient.Builder = HttpStopwatch.addTo(this)

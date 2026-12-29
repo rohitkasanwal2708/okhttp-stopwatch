@@ -1,6 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
 
 /** What the kept calls say when they are looked at together. Worked out when the page is shown. */
@@ -25,7 +25,7 @@ internal data class Insights(
     /** Sizes as they came over the network, so compressed. */
     val bytes: Long,
     val callsWithSize: Int,
-    val largest: ApiCallTiming?,
+    val largest: CallTiming?,
 )
 
 internal enum class TimePart(val label: String) {
@@ -50,7 +50,7 @@ internal data class FailureGroup(
     val count: Int,
 )
 
-internal fun List<ApiCallTiming>.insights(): Insights {
+internal fun List<CallTiming>.insights(): Insights {
     var connection = 0.0
     var server = 0.0
     var download = 0.0
@@ -95,7 +95,7 @@ internal fun List<ApiCallTiming>.insights(): Insights {
     )
 }
 
-private fun ApiCallTiming.failureReason(): String? =
+private fun CallTiming.failureReason(): String? =
     when {
         error != null -> error
         httpStatus == null -> "no answer"

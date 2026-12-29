@@ -26,7 +26,7 @@ class NoOpHttpStopwatchTest {
         PublicApiUsage.mark()
         assertSame(client, PublicApiUsage.attach(client))
         val builder = OkHttpClient.Builder()
-        assertSame(builder, PublicApiUsage.install(builder))
+        assertSame(builder, PublicApiUsage.addTo(builder))
         assertSame(EventListener.NONE, PublicApiUsage.oneLine().eventListenerFactory.create(call))
         assertTrue(PublicApiUsage.oneLine().interceptors.isEmpty())
         assertFalse(PublicApiUsage.timingsOnly().captureBodies)

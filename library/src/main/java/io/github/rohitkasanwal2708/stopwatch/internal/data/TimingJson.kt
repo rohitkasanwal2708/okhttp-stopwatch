@@ -1,25 +1,25 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** The saved file: one JSON array, one flat object per call. Android's own `org.json` reads and writes it. */
-internal fun callsToJson(calls: List<ApiCallTiming>): String =
+internal fun callsToJson(calls: List<CallTiming>): String =
     JSONArray().apply { calls.forEach { put(it.toJson()) } }.toString()
 
 /** A call that cannot be read is skipped; the others are still returned. */
-internal fun callsFromJson(text: String): List<ApiCallTiming> {
+internal fun callsFromJson(text: String): List<CallTiming> {
     val array = JSONArray(text)
     return (0 until array.length()).mapNotNull { index -> runCatching { array.getJSONObject(index).toCall() }.getOrNull() }
 }
 
-private fun ApiCallTiming.toJson(): JSONObject =
+private fun CallTiming.toJson(): JSONObject =
     JSONObject()
         .put(ID, id)
         .put(STARTED_AT, startedAtMillis)
@@ -41,10 +41,10 @@ private fun ApiCallTiming.toJson(): JSONObject =
         .putOpt(NETWORK, network?.take(MAX_TEXT_LENGTH))
         .putOpt(RESPONSE_BYTES, responseBytes)
         .also { json -> outcome?.let { json.putOutcome(it) } }
-        .putOpt(SERVER_SAYS, serverSays?.toJson())
+        .putOpt(SERVER_SAYS, serverInfo?.toJson())
 
-private fun JSONObject.toCall(): ApiCallTiming =
-    ApiCallTiming(
+private fun JSONObject.toCall(): CallTiming =
+    CallTiming(
         id = getLong(ID),
         startedAtMillis = getLong(STARTED_AT),
         api = getString(API),
@@ -54,7 +54,7 @@ private fun JSONObject.toCall(): ApiCallTiming =
         connection = optString(CONNECTION),
         url = optString(URL),
         steps =
-        ApiTimingSteps(
+        StepTimes(
             dns = doubleOrNull(DNS),
             connect = doubleOrNull(CONNECT),
             tls = doubleOrNull(TLS),
@@ -68,11 +68,11 @@ private fun JSONObject.toCall(): ApiCallTiming =
         network = stringOrNull(NETWORK),
         responseBytes = if (isNull(RESPONSE_BYTES)) null else getLong(RESPONSE_BYTES),
         outcome = outcomeOrNull(),
-        serverSays = optJSONObject(SERVER_SAYS)?.toServerSays(),
+        serverInfo = optJSONObject(SERVER_SAYS)?.toServerInfo(),
     )
 
 /** Only what the server really said is written, so most calls save an empty object. */
-private fun ServerSays.toJson(): JSONObject =
+private fun ServerInfo.toJson(): JSONObject =
     JSONObject()
         .putOpt(SERVER, server)
         .putOpt(VIA, via)
@@ -90,9 +90,9 @@ private fun ServerSays.toJson(): JSONObject =
             }
         }
 
-private fun JSONObject.toServerSays(): ServerSays {
+private fun JSONObject.toServerInfo(): ServerInfo {
     val parts = optJSONArray(TIMING)
-    return ServerSays(
+    return ServerInfo(
         timing =
         if (parts == null) {
             emptyList()
@@ -186,7 +186,7 @@ private const val PART_DESCRIPTION = "desc"
 /** Error, connection and network texts are short by nature; this only stops a freak value. */
 private const val MAX_TEXT_LENGTH = 120
 
-internal fun callToJson(call: ApiCallTiming): String = call.toJson().toString()
+internal fun callToJson(call: CallTiming): String = call.toJson().toString()
 
 /** Null for a row this build cannot read. */
-internal fun callFromJson(text: String): ApiCallTiming? = runCatching { JSONObject(text).toCall() }.getOrNull()
+internal fun callFromJson(text: String): CallTiming? = runCatching { JSONObject(text).toCall() }.getOrNull()

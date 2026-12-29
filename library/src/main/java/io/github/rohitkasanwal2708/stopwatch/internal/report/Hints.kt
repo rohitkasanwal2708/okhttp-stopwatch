@@ -1,6 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import java.util.Locale
 
 /** One thing in the kept calls that is worth a look, in plain words. */
@@ -13,7 +13,7 @@ internal data class Hint(
  * What stands out in the calls, the most costly first. Each hint comes from the timings alone, so
  * it says what was seen and what to check; whether to change the app is the reader's call.
  */
-internal fun List<ApiCallTiming>.hints(): List<Hint> {
+internal fun List<CallTiming>.hints(): List<Hint> {
     val byStart = filterNot { it.hadTokenRefresh }.sortedBy { it.id }
     return (sentTwice(byStart) + oneAfterAnother(byStart) + newConnections(byStart) + slowDns(byStart) + notCompressed(byStart))
         .sortedByDescending { it.first }
@@ -22,7 +22,7 @@ internal fun List<ApiCallTiming>.hints(): List<Hint> {
 }
 
 /** The same API started again within a second, while nothing else suggests the data changed. */
-private fun sentTwice(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> =
+private fun sentTwice(calls: List<CallTiming>): List<Pair<Double, Hint>> =
     calls.filter { it.httpStatus != null && it.outcome?.fromCache != true }.groupBy { it.api }.mapNotNull { (api, ofApi) ->
         val repeats = ofApi.zipWithNext().filter { (first, second) -> second.startedAtMillis - first.startedAtMillis < TWICE_WITHIN_MS }
         if (repeats.isEmpty()) return@mapNotNull null
@@ -37,7 +37,7 @@ private fun sentTwice(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> =
     }
 
 /** B starts as A ends, again and again: a chain that may not need to be one. */
-private fun oneAfterAnother(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> {
+private fun oneAfterAnother(calls: List<CallTiming>): List<Pair<Double, Hint>> {
     val chains = HashMap<Pair<String, String>, MutableList<Double>>()
     calls.forEach { first ->
         val next =
@@ -58,7 +58,7 @@ private fun oneAfterAnother(calls: List<ApiCallTiming>): List<Pair<Double, Hint>
 }
 
 /** Calls to one host that keep paying for a new connection. */
-private fun newConnections(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> =
+private fun newConnections(calls: List<CallTiming>): List<Pair<Double, Hint>> =
     calls.filter { it.steps.isAnsweredByServer }.groupBy { it.host() }.mapNotNull { (host, toHost) ->
         val fresh = toHost.filter { it.steps.isNewConnection }
         if (toHost.size < NEW_CONNECTION_MIN_CALLS || fresh.size * 2 < toHost.size) return@mapNotNull null
@@ -72,7 +72,7 @@ private fun newConnections(calls: List<ApiCallTiming>): List<Pair<Double, Hint>>
             )
     }
 
-private fun slowDns(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> {
+private fun slowDns(calls: List<CallTiming>): List<Pair<Double, Hint>> {
     val lookups = calls.mapNotNull { it.steps.dns }.sorted()
     if (lookups.size < DNS_MIN_LOOKUPS) return emptyList()
     val median = lookups[lookups.size / 2]
@@ -87,9 +87,9 @@ private fun slowDns(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> {
 }
 
 /** A large answer that came without Content-Encoding. */
-private fun notCompressed(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> =
+private fun notCompressed(calls: List<CallTiming>): List<Pair<Double, Hint>> =
     calls
-        .filter { it.isCounted && it.outcome?.fromCache != true && it.serverSays?.contentEncoding == null && (it.responseBytes ?: 0) >= LARGE_ANSWER_BYTES }
+        .filter { it.isCounted && it.outcome?.fromCache != true && it.serverInfo?.contentEncoding == null && (it.responseBytes ?: 0) >= LARGE_ANSWER_BYTES }
         .groupBy { it.api }
         .map { (api, ofApi) ->
             val bytes = ofApi.sumOf { it.responseBytes ?: 0 } / ofApi.size
@@ -103,7 +103,7 @@ private fun notCompressed(calls: List<ApiCallTiming>): List<Pair<Double, Hint>> 
                 )
         }
 
-private fun ApiCallTiming.host(): String = url.substringAfter("://").substringBefore('/')
+private fun CallTiming.host(): String = url.substringAfter("://").substringBefore('/')
 
 private fun times(count: Int): String = if (count == 1) "Once" else String.format(Locale.US, "%d times", count)
 

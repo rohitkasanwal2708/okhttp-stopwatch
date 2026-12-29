@@ -25,9 +25,9 @@ internal data class SharedFile(
     }
 }
 
-/** Writes the export to the profiler's cache folder and opens the system's share sheet with it. */
+/** Writes the export to the stopwatch's cache folder and opens the system's share sheet with it. */
 internal suspend fun Context.shareFile(file: SharedFile) {
-    val name = "api-profiler-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + "." + file.extension
+    val name = "http-stopwatch-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + "." + file.extension
     val link = withContext(Dispatchers.IO) { HttpStopwatchFileProvider.write(this@shareFile, name, file.text) }
     if (link == null) {
         Toast.makeText(this, R.string.httpstopwatch_export_failed, Toast.LENGTH_SHORT).show()

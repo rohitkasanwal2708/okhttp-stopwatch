@@ -40,8 +40,8 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.internal.report.bytesText
 import io.github.rohitkasanwal2708.stopwatch.internal.report.linesOf
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /**
  * One side of a call: a first line, its headers and its body. The body is a list of lines, so a
@@ -68,24 +68,24 @@ internal fun ExchangeView(
     LazyColumn(state = list, modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 16.dp)) {
         item(key = "first") {
             Card {
-                SelectionContainer { Text(text = firstLine, style = ProfilerType.code, color = ProfilerColors.textPrimary) }
+                SelectionContainer { Text(text = firstLine, style = StopwatchType.code, color = StopwatchColors.textPrimary) }
             }
         }
         item(key = "headers") {
             Card(modifier = Modifier.padding(top = 12.dp)) {
                 Text(
                     text = stringResource(R.string.httpstopwatch_exchange_headers, headers.size),
-                    style = ProfilerType.bodySmallSemiBold,
-                    color = ProfilerColors.textPrimary,
+                    style = StopwatchType.bodySmallSemiBold,
+                    color = StopwatchColors.textPrimary,
                 )
                 SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { headers.forEach { (name, value) -> Text(text = headerLine(name, value), style = ProfilerType.code) } }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { headers.forEach { (name, value) -> Text(text = headerLine(name, value), style = StopwatchType.code) } }
                 }
             }
         }
         // Stays on top while the body scrolls under it, so the search is always at hand.
         stickyHeader(key = "body") {
-            Box(modifier = Modifier.fillMaxWidth().background(ProfilerColors.page).onSizeChanged { headerHeight = it.height }) {
+            Box(modifier = Modifier.fillMaxWidth().background(StopwatchColors.page).onSizeChanged { headerHeight = it.height }) {
                 BodyHeader(
                     body = body,
                     query = query,
@@ -101,13 +101,13 @@ internal fun ExchangeView(
             val isLast = index == lines.lastIndex
             Text(
                 text = if (query.isBlank()) AnnotatedString(line) else highlighted(line, query, isCurrent = matches.getOrNull(match) == index),
-                style = ProfilerType.code,
-                color = ProfilerColors.textPrimary,
+                style = StopwatchType.code,
+                color = StopwatchColors.textPrimary,
                 modifier =
                 Modifier
                     .fillMaxWidth()
                     .clip(if (isLast) RoundedCornerShape(bottomStart = CARD_RADIUS, bottomEnd = CARD_RADIUS) else RoundedCornerShape(0.dp))
-                    .background(ProfilerColors.surface)
+                    .background(StopwatchColors.surface)
                     .padding(start = 16.dp, end = 16.dp, bottom = if (isLast) 16.dp else 0.dp),
             )
         }
@@ -133,19 +133,19 @@ private fun BodyHeader(
             .padding(top = 12.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(ProfilerColors.surface)
+            .background(StopwatchColors.surface)
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (hasText) 10.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(R.string.httpstopwatch_exchange_body), style = ProfilerType.bodySmallSemiBold, color = ProfilerColors.textPrimary)
+                Text(text = stringResource(R.string.httpstopwatch_exchange_body), style = StopwatchType.bodySmallSemiBold, color = StopwatchColors.textPrimary)
                 val about = listOfNotNull(body.contentType, body.bytes?.let(::bytesText)).joinToString("  ·  ")
-                if (about.isNotEmpty()) Text(text = about, style = ProfilerType.labelSmallMedium, color = ProfilerColors.textSecondary)
+                if (about.isNotEmpty()) Text(text = about, style = StopwatchType.labelSmallMedium, color = StopwatchColors.textSecondary)
             }
             if (hasText) TextAction(label = stringResource(R.string.httpstopwatch_exchange_copy), onClick = onCopy)
         }
-        bodyNote(body)?.let { Text(text = it, style = ProfilerType.labelSmallMedium, color = ProfilerColors.textLabel) }
+        bodyNote(body)?.let { Text(text = it, style = StopwatchType.labelSmallMedium, color = StopwatchColors.textLabel) }
         if (hasText) {
             SearchField(text = query, hint = stringResource(R.string.httpstopwatch_exchange_search), onChange = onQuery, onSearch = { onStep(1) })
             if (query.isNotBlank()) {
@@ -157,8 +157,8 @@ private fun BodyHeader(
                         } else {
                             stringResource(R.string.httpstopwatch_exchange_matches, match + 1, matches)
                         },
-                        style = ProfilerType.labelSmallMedium,
-                        color = ProfilerColors.textLabel,
+                        style = StopwatchType.labelSmallMedium,
+                        color = StopwatchColors.textLabel,
                         modifier = Modifier.weight(1f),
                     )
                     if (matches > 1) {
@@ -177,7 +177,7 @@ private fun Card(
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(CARD_RADIUS)).background(ProfilerColors.surface).padding(16.dp),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(CARD_RADIUS)).background(StopwatchColors.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
@@ -190,8 +190,8 @@ private fun TextAction(
 ) {
     Text(
         text = label,
-        style = ProfilerType.bodySmallSemiBold,
-        color = ProfilerColors.accent,
+        style = StopwatchType.bodySmallSemiBold,
+        color = StopwatchColors.accent,
         modifier =
         Modifier
             .clip(RoundedCornerShape(12.dp))
@@ -223,11 +223,11 @@ private fun headerLine(
     value: String,
 ): AnnotatedString =
     buildAnnotatedString {
-        pushStyle(SpanStyle(color = ProfilerColors.accent, fontWeight = FontWeight.SemiBold))
+        pushStyle(SpanStyle(color = StopwatchColors.accent, fontWeight = FontWeight.SemiBold))
         append(name)
         append(": ")
         pop()
-        pushStyle(SpanStyle(color = ProfilerColors.textPrimary))
+        pushStyle(SpanStyle(color = StopwatchColors.textPrimary))
         append(value)
         pop()
     }
@@ -238,7 +238,7 @@ private fun highlighted(
     query: String,
     isCurrent: Boolean,
 ): AnnotatedString {
-    val mark = SpanStyle(background = ProfilerColors.highlight, fontWeight = if (isCurrent) FontWeight.Bold else null)
+    val mark = SpanStyle(background = StopwatchColors.highlight, fontWeight = if (isCurrent) FontWeight.Bold else null)
     return buildAnnotatedString {
         append(line)
         var from = line.indexOf(query, ignoreCase = true)

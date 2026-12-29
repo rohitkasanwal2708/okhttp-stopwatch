@@ -40,8 +40,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /** The round back button on the left and the screen's title in the middle. */
 @Composable
@@ -61,12 +61,12 @@ internal fun BackHeader(
                 .shadow(
                     elevation = 3.dp,
                     shape = CircleShape,
-                    ambientColor = ProfilerColors.backShadow,
-                    spotColor = ProfilerColors.backShadow,
+                    ambientColor = StopwatchColors.backShadow,
+                    spotColor = StopwatchColors.backShadow,
                 )
                 .clip(CircleShape)
-                .background(ProfilerColors.backFill)
-                .border(HAIRLINE, ProfilerColors.backBorder, CircleShape)
+                .background(StopwatchColors.backFill)
+                .border(HAIRLINE, StopwatchColors.backBorder, CircleShape)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
@@ -80,7 +80,7 @@ internal fun BackHeader(
         Text(
             text = title,
             style = titleStyle,
-            color = ProfilerColors.textPrimary,
+            color = StopwatchColors.textPrimary,
             modifier = Modifier.align(Alignment.Center),
         )
     }
@@ -103,7 +103,7 @@ internal fun <T> SegmentedControl(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(TRACK_RADIUS))
-            .background(ProfilerColors.track)
+            .background(StopwatchColors.track)
             .padding(TRACK_PADDING),
     ) {
         options.forEach { option ->
@@ -120,11 +120,11 @@ internal fun <T> SegmentedControl(
                                 .shadow(
                                     elevation = SEGMENT_ELEVATION,
                                     shape = shape,
-                                    ambientColor = ProfilerColors.segmentShadow,
-                                    spotColor = ProfilerColors.segmentShadow,
+                                    ambientColor = StopwatchColors.segmentShadow,
+                                    spotColor = StopwatchColors.segmentShadow,
                                 )
                                 .clip(shape)
-                                .background(ProfilerColors.surface)
+                                .background(StopwatchColors.surface)
                         } else {
                             Modifier.clip(shape)
                         },
@@ -134,8 +134,8 @@ internal fun <T> SegmentedControl(
             ) {
                 Text(
                     text = label(option),
-                    style = ProfilerType.bodySmallMedium,
-                    color = if (isSelected) ProfilerColors.segmentSelectedText else ProfilerColors.segmentText,
+                    style = StopwatchType.bodySmallMedium,
+                    color = if (isSelected) StopwatchColors.segmentSelectedText else StopwatchColors.segmentText,
                     // Four pages share the width: a label is cut short before it wraps.
                     maxLines = 1,
                 )
@@ -161,7 +161,7 @@ internal fun ActionSpinner(modifier: Modifier = Modifier) {
         val stroke = SPINNER_STROKE.toPx()
         rotate(rotation) {
             drawCircle(
-                brush = Brush.sweepGradient(listOf(ProfilerColors.spinnerTrack, ProfilerColors.surface)),
+                brush = Brush.sweepGradient(listOf(StopwatchColors.spinnerTrack, StopwatchColors.surface)),
                 radius = (size.minDimension - stroke) / 2f,
                 style = Stroke(width = stroke),
             )

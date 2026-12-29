@@ -4,7 +4,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.model
  * What the answer's own headers say about how it was made. Read from the headers on the background
  * thread, after the call ended; every value is optional because most servers send only some.
  */
-internal data class ServerSays(
+internal data class ServerInfo(
     /** The parts of the `Server-Timing` header: the server's own split of its time. */
     val timing: List<ServerTimingPart> = emptyList(),
     /** `Server`, such as "cloudflare" or "nginx". */

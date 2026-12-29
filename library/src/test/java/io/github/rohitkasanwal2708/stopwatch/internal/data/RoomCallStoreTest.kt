@@ -11,7 +11,7 @@ import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.exchange
@@ -58,7 +58,7 @@ class RoomCallStoreTest {
         val failed =
             apiCall(id = 2, httpStatus = null, error = "timeout").copy(
                 outcome = CallOutcome(failedIn = FailedStep.WAIT, redirects = 1, requestsSent = 3, failedConnects = 2, revalidated = true, errorMessage = "timeout"),
-                serverSays = ServerSays(timing = listOf(ServerTimingPart("db", 53.2, "Database")), server = "nginx", via = "1.1 varnish", ageSeconds = 5, contentEncoding = "br"),
+                serverInfo = ServerInfo(timing = listOf(ServerTimingPart("db", 53.2, "Database")), server = "nginx", via = "1.1 varnish", ageSeconds = 5, contentEncoding = "br"),
                 responseBytes = 1_234,
                 network = "Wi-Fi",
             )
@@ -139,7 +139,7 @@ class RoomCallStoreTest {
         val file = File(context.noBackupFilesDir, "http_stopwatch.db")
         val real = RoomCallStore(context) { config }
         assertThat(file.exists()).isFalse()
-        // Room refuses the main thread, which is right: on a phone the store is only used on the background lane.
+        // Room refuses the main thread, which is right: on a phone the store is only used on the background queue.
         var failure: Throwable? = null
         Thread { failure = runCatching { real.ended(apiCall(id = 1).copy(startedAtMillis = System.currentTimeMillis()), exchange()) }.exceptionOrNull() }.apply { start() }.join()
         assertThat(failure).isNull()

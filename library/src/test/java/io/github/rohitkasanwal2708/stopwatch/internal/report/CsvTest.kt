@@ -2,7 +2,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.report
 
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.TimingStep
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps
@@ -46,7 +46,7 @@ class CsvTest {
                     responseBytes = 614,
                     network = "Wi-Fi",
                     outcome = CallOutcome(requestsSent = 3, redirects = 1, failedIn = FailedStep.WAIT, errorMessage = "timeout"),
-                    serverSays = ServerSays(server = "nginx", contentEncoding = "gzip"),
+                    serverInfo = ServerInfo(server = "nginx", contentEncoding = "gzip"),
                 )
         val row = csvOf(listOf(call)).split("\r\n")[1].split(",")
         fun cell(name: String) = row[header.indexOf(name)]

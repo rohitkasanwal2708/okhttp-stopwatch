@@ -16,15 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /**
  * A page beside the list of calls: the same title and page switch on top, then cards that scroll.
  * The list of calls draws its own page, because its rows are lazy.
  */
 @Composable
-internal fun ProfilerPage(
+internal fun StopwatchPage(
     tabs: @Composable () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -34,14 +34,14 @@ internal fun ProfilerPage(
         modifier =
         modifier
             .fillMaxSize()
-            .background(ProfilerColors.page)
+            .background(StopwatchColors.page)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp),
     ) {
         BackHeader(
             title = stringResource(R.string.httpstopwatch_list_title),
-            titleStyle = ProfilerType.heading5Medium,
+            titleStyle = StopwatchType.heading5Medium,
             topGap = 10.dp,
             onBack = onBack,
         )

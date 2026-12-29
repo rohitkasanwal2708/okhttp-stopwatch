@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-import io.github.rohitkasanwal2708.stopwatch.internal.report.ApiMedian
-import io.github.rohitkasanwal2708.stopwatch.internal.report.Baseline
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiMedian
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject

@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
-import io.github.rohitkasanwal2708.stopwatch.testutils.DirectLane
+import io.github.rohitkasanwal2708.stopwatch.testutils.DirectQueue
 import com.google.common.truth.Truth.assertThat
 import okhttp3.Address
 import okhttp3.Authenticator
@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 
 /**
- * What the profiler costs the app that carries it, measured on the JVM: the time it adds to a
+ * What the stopwatch costs the app that carries it, measured on the JVM: the time it adds to a
  * call, and the memory and disk it holds when it is as full as it gets. The numbers are printed,
  * so a run shows them; the bounds asserted are deliberately far above them and only catch a
  * mistake that makes the cost a different order of magnitude. A phone is slower than this
@@ -40,11 +40,11 @@ import javax.net.SocketFactory
  */
 class ListenerCostTest {
     @Test
-    fun `the listener adds little to a call's own thread and the rest runs on the background lane`() {
-        val lane = QueueLane()
+    fun `the listener adds little to a call's own thread and the rest runs on the background queue`() {
+        val queue = HeldQueue()
         val config = HttpStopwatchConfig.Builder().build()
         val store = MemoryCallStore { config }
-        val recorder = Recorder(config = { config }, store = store, lane = lane, networkName = { "Wi-Fi" }, log = { _, _ -> })
+        val recorder = Recorder(config = { config }, store = store, queue = queue, networkName = { "Wi-Fi" }, log = { _, _ -> })
         val profiled = StopwatchEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { recorder })
         val none = EventListener.Factory { EventListener.NONE }
         val calls = (0 until APIS).map { FakeCall(request(it)) }
@@ -52,35 +52,35 @@ class ListenerCostTest {
         // Long enough for the JIT to compile both paths before anything is timed.
         repeat(WARM_UP_ROUNDS) {
             drive(profiled, calls, SIMULATED_CALLS)
-            lane.drain()
+            queue.drain()
             drive(none, calls, SIMULATED_CALLS)
         }
-        val withProfiler = ArrayList<Double>()
-        val withoutProfiler = ArrayList<Double>()
-        val onLane = ArrayList<Double>()
+        val withStopwatch = ArrayList<Double>()
+        val withoutStopwatch = ArrayList<Double>()
+        val onQueue = ArrayList<Double>()
         repeat(ROUNDS) {
-            withoutProfiler += nanosPerCall { drive(none, calls, SIMULATED_CALLS) }
-            withProfiler += nanosPerCall { drive(profiled, calls, SIMULATED_CALLS) }
-            onLane += nanosPerCall { lane.drain() }
+            withoutStopwatch += nanosPerCall { drive(none, calls, SIMULATED_CALLS) }
+            withStopwatch += nanosPerCall { drive(profiled, calls, SIMULATED_CALLS) }
+            onQueue += nanosPerCall { queue.drain() }
         }
-        val extra = withProfiler.median() - withoutProfiler.median()
+        val extra = withStopwatch.median() - withoutStopwatch.median()
         println(
             String.format(
                 Locale.US,
                 "HTTP Stopwatch listener cost (JVM, %d simulated calls x %d rounds, median): " +
-                    "%.2f us extra per call on the call's own thread (%.2f us with the profiler, %.2f us with EventListener.NONE); " +
-                    "%.2f us per call on the background lane",
+                    "%.2f us extra per call on the call's own thread (%.2f us with the stopwatch, %.2f us with EventListener.NONE); " +
+                    "%.2f us per call on the background queue",
                 SIMULATED_CALLS,
                 ROUNDS,
                 extra / NANOS_PER_MICRO,
-                withProfiler.median() / NANOS_PER_MICRO,
-                withoutProfiler.median() / NANOS_PER_MICRO,
-                onLane.median() / NANOS_PER_MICRO,
+                withStopwatch.median() / NANOS_PER_MICRO,
+                withoutStopwatch.median() / NANOS_PER_MICRO,
+                onQueue.median() / NANOS_PER_MICRO,
             ),
         )
         assertThat(store.calls.value).hasSize(HttpStopwatchConfig.DEFAULT_MAX_CALLS)
         assertThat(extra / NANOS_PER_MICRO).isLessThan(MAX_EXTRA_MICROS_ON_CALL_THREAD)
-        assertThat(onLane.median() / NANOS_PER_MICRO).isLessThan(MAX_MICROS_ON_LANE)
+        assertThat(onQueue.median() / NANOS_PER_MICRO).isLessThan(MAX_MICROS_ON_LANE)
     }
 
     @Test
@@ -88,21 +88,21 @@ class ListenerCostTest {
         val server = MockWebServer().apply { start() }
         val plain = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
         try {
-            // The server, the client and its connection exist with or without the profiler, so they
+            // The server, the client and its connection exist with or without the stopwatch, so they
             // are made and used before the first measurement.
             traffic(plain, server, calls = APIS)
             val retained = ArrayList<Long>()
             var kept = Triple(0, 0, 0)
             repeat(MEMORY_ROUNDS + 1) { round ->
                 val before = usedHeap()
-                val lane = DirectLane()
+                val queue = DirectQueue()
                 val config = HttpStopwatchConfig.Builder().build()
                 val store = MemoryCallStore { config }
-                val recorder = Recorder(config = { config }, store = store, lane = lane, networkName = { "Wi-Fi" }, log = { _, _ -> })
+                val recorder = Recorder(config = { config }, store = store, queue = queue, networkName = { "Wi-Fi" }, log = { _, _ -> })
                 val client = recorder.attach(plain)
                 traffic(client, server, calls = APIS * CALLS_PER_API)
                 val after = usedHeap()
-                // The first round also loads the profiler's classes; it is left out.
+                // The first round also loads the stopwatch's classes; it is left out.
                 if (round > 0) retained += after - before
                 kept = Triple(store.calls.value.size, store.calls.value.distinctBy { it.api }.size, recorder.calledApis().size)
                 // Read after the measurement, so everything above is still referenced during it.
@@ -210,8 +210,8 @@ class ListenerCostTest {
         return runtime.totalMemory() - runtime.freeMemory()
     }
 
-    /** Keeps posted work until the test runs it, as the real lane does on its own thread. Delayed work, the file write, is not part of a call. */
-    private class QueueLane : Lane {
+    /** Keeps posted work until the test runs it, as the real queue does on its own thread. Delayed work, the file write, is not part of a call. */
+    private class HeldQueue : WorkQueue {
         private val waiting = ArrayDeque<() -> Unit>()
 
         override fun post(task: () -> Unit): Boolean {

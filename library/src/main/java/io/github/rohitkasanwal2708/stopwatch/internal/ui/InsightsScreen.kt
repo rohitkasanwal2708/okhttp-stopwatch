@@ -27,9 +27,9 @@ import io.github.rohitkasanwal2708.stopwatch.internal.report.Hint
 import io.github.rohitkasanwal2708.stopwatch.internal.report.hints
 import io.github.rohitkasanwal2708.stopwatch.R
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingCard
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.report.Insights
 import io.github.rohitkasanwal2708.stopwatch.internal.report.TimePart
 import io.github.rohitkasanwal2708.stopwatch.internal.report.formatSize
@@ -39,15 +39,15 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.BAR_RADIUS
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CardTitle
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.GraphCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.Headline
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ProfilerPage
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.StopwatchPage
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.RowLabel
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.STEP_GAP
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimeBar
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingNote
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.shortMillis
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 import kotlin.math.roundToInt
 
 /**
@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun InsightsScreen(
-    repository: ProfilerRepository,
+    repository: StopwatchRepository,
     tabs: @Composable () -> Unit,
     onNavigateBack: () -> Unit,
 ) {
@@ -64,7 +64,7 @@ internal fun InsightsScreen(
     val calls by repository.calls.collectAsStateWithLifecycle()
     val insights = remember(calls) { calls.insights() }
     val hints = remember(calls) { calls.hints() }
-    ProfilerPage(tabs = tabs, onBack = onNavigateBack) { InsightsContent(insights, hints) }
+    StopwatchPage(tabs = tabs, onBack = onNavigateBack) { InsightsContent(insights, hints) }
 }
 
 @Composable
@@ -75,8 +75,8 @@ private fun InsightsContent(
     if (insights.calls == 0) {
         Text(
             text = stringResource(R.string.httpstopwatch_list_empty),
-            style = ProfilerType.bodySmallMedium,
-            color = ProfilerColors.textSecondary,
+            style = StopwatchType.bodySmallMedium,
+            color = StopwatchColors.textSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         )
@@ -97,8 +97,8 @@ private fun HintsCard(hints: List<Hint>) {
         if (hints.isEmpty()) TimingNote(stringResource(R.string.httpstopwatch_hints_none))
         hints.forEach { hint ->
             Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = hint.title, style = ProfilerType.bodySmallMedium, color = ProfilerColors.textPrimary)
-                Text(text = hint.detail, style = ProfilerType.labelSmallMedium, color = ProfilerColors.textLabel)
+                Text(text = hint.title, style = StopwatchType.bodySmallMedium, color = StopwatchColors.textPrimary)
+                Text(text = hint.detail, style = StopwatchType.labelSmallMedium, color = StopwatchColors.textLabel)
             }
         }
     }
@@ -148,9 +148,9 @@ private fun SlowestCard(insights: Insights) {
                 )
                 TimeBar(
                     average = average / scale,
-                    color = ProfilerColors.accent,
+                    color = StopwatchColors.accent,
                     max = (api.total.max ?: average) / scale,
-                    maxColor = ProfilerColors.chartRequestLight,
+                    maxColor = StopwatchColors.chartRequestLight,
                 )
             }
         }
@@ -164,7 +164,7 @@ private fun FailuresCard(insights: Insights) {
             RowLabel(
                 label = stringResource(R.string.httpstopwatch_insights_failed_title),
                 value = stringResource(R.string.httpstopwatch_insights_of_calls, insights.failedCalls, insights.calls),
-                dot = if (insights.failedCalls > 0) ProfilerColors.error else ProfilerColors.inactive,
+                dot = if (insights.failedCalls > 0) StopwatchColors.error else StopwatchColors.inactive,
             )
             insights.failures.forEach { failure ->
                 RowLabel(label = failure.api, value = stringResource(R.string.httpstopwatch_insights_times, failure.count), note = failure.reason)
@@ -185,7 +185,7 @@ private fun ConnectionsCard(insights: Insights) {
                     value = stringResource(R.string.httpstopwatch_insights_of_calls, insights.reusedConnections, insights.answeredCalls),
                     note = stringResource(R.string.httpstopwatch_graph_share, (reused * PERCENT).roundToInt()),
                 )
-                TimeBar(average = reused, color = ProfilerColors.accent)
+                TimeBar(average = reused, color = StopwatchColors.accent)
             }
         }
         RowLabel(
@@ -237,10 +237,10 @@ private fun ShareBar(parts: List<Pair<Double, Color>>) {
 /** The colours of the details page. Download is the lighter blue: it is the second part of the request. */
 private fun colorOf(part: TimePart): Color =
     when (part) {
-        TimePart.CONNECTION -> ProfilerColors.chartConnection
-        TimePart.SERVER -> ProfilerColors.accent
-        TimePart.DOWNLOAD -> ProfilerColors.downloadShare
-        TimePart.APP_CODE -> ProfilerColors.chartAppCode
+        TimePart.CONNECTION -> StopwatchColors.chartConnection
+        TimePart.SERVER -> StopwatchColors.accent
+        TimePart.DOWNLOAD -> StopwatchColors.downloadShare
+        TimePart.APP_CODE -> StopwatchColors.chartAppCode
     }
 
 @Preview(widthDp = 360, heightDp = 1400)
@@ -250,8 +250,8 @@ private fun InsightsContentPreview() {
         id: Long,
         api: String,
         status: Int?,
-        steps: ApiTimingSteps,
-    ) = ApiCallTiming(
+        steps: StepTimes,
+    ) = CallTiming(
         id = id,
         startedAtMillis = id,
         api = api,
@@ -263,16 +263,16 @@ private fun InsightsContentPreview() {
         steps = steps,
         responseBytes = 2_400,
     )
-    val reused = ApiTimingSteps(send = 1.0, wait = 400.0, download = 30.0, beforeRequest = 12.0, afterAnswer = 8.0, total = 460.0)
+    val reused = StepTimes(send = 1.0, wait = 400.0, download = 30.0, beforeRequest = 12.0, afterAnswer = 8.0, total = 460.0)
     val calls =
         listOf(
             call(1, "POST /v1/home", 200, reused.copy(dns = 20.0, connect = 60.0, tls = 80.0, total = 620.0)),
             call(2, "GET /v1/wallet", 200, reused),
             call(3, "GET /v1/rewards", 500, reused.copy(wait = 900.0, total = 960.0)),
-            call(4, "GET /v1/streaks", null, ApiTimingSteps(beforeRequest = 4.0, afterAnswer = 0.0, total = 10_000.0)),
+            call(4, "GET /v1/streaks", null, StepTimes(beforeRequest = 4.0, afterAnswer = 0.0, total = 10_000.0)),
         )
-    ProfilerTheme {
-        Column(modifier = Modifier.background(ProfilerColors.page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    StopwatchTheme {
+        Column(modifier = Modifier.background(StopwatchColors.page).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             InsightsContent(calls.insights())
         }
     }

@@ -45,6 +45,11 @@ android {
 }
 
 
+kotlin {
+    // Everything public is marked so; nothing becomes part of the API by accident.
+    explicitApi()
+}
+
 dependencies {
     // The public API takes and returns OkHttp types.
     api(libs.okhttp)

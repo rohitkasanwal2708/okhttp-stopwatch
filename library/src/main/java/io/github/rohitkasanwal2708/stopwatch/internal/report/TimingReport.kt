@@ -1,8 +1,8 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSummary
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiSummary
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
 import io.github.rohitkasanwal2708.stopwatch.internal.model.StepStats
 import io.github.rohitkasanwal2708.stopwatch.internal.model.TimingStep
@@ -18,7 +18,7 @@ internal data class TimingLine(
 )
 
 /** Everything recorded about the call, in reading order. */
-internal fun ApiCallTiming.toLines(): List<TimingLine> =
+internal fun CallTiming.toLines(): List<TimingLine> =
     buildList {
         add(TimingLine("Started at", formatStartTime(startedAtMillis)))
         add(TimingLine("HTTP status", httpStatus?.toString() ?: "no answer"))
@@ -36,7 +36,7 @@ internal fun ApiCallTiming.toLines(): List<TimingLine> =
             add(TimingLine(step.label, value, step.depth))
             // The server's own split of its time, right under the wait it explains.
             if (step == TimingStep.WAIT) {
-                serverSays?.timing?.forEach { add(TimingLine("Server: " + it.label, it.valueText(), step.depth + 1)) }
+                serverInfo?.timing?.forEach { add(TimingLine("Server: " + it.label, it.valueText(), step.depth + 1)) }
             }
         }
         sizeText()?.let { add(TimingLine("Response size", it)) }
@@ -47,7 +47,7 @@ internal fun ApiCallTiming.toLines(): List<TimingLine> =
     }
 
 /** One call as a block of text, a line per step. Made only when the call is shared. */
-internal fun ApiCallTiming.toTextBlock(): String =
+internal fun CallTiming.toTextBlock(): String =
     buildString {
         append("API: ").append(api)
         toLines().forEach { line ->
@@ -56,7 +56,7 @@ internal fun ApiCallTiming.toTextBlock(): String =
     }
 
 /** The one logcat line of a call: `POST /v1/home  200  412.3 ms  (connection reused, request 380.1, app code 32.2)  646 B  Wi-Fi`. */
-internal fun ApiCallTiming.toLogLine(): String =
+internal fun CallTiming.toLogLine(): String =
     buildString {
         append(api).append("  ").append(httpStatus?.toString() ?: error ?: "no answer")
         append("  ").append(formatMillis(steps.total))
@@ -69,10 +69,10 @@ internal fun ApiCallTiming.toLogLine(): String =
     }
 
 /** Average, min and max of every step over the calls in the list. */
-internal fun List<ApiCallTiming>.summary(): ApiTimingSummary {
+internal fun List<CallTiming>.summary(): ApiSummary {
     val counted = filter { it.isCounted }.map { it.steps }
     val totals = counted.map { it.total }.sorted()
-    return ApiTimingSummary(
+    return ApiSummary(
         countedCalls = counted.size,
         newConnections = counted.count { it.isNewConnection },
         steps = TimingStep.entries.map { counted.statsOf(it) },
@@ -82,7 +82,7 @@ internal fun List<ApiCallTiming>.summary(): ApiTimingSummary {
 }
 
 /** [call] and the calls that ran while it did, in the order they started; empty when it ran alone. */
-internal fun List<ApiCallTiming>.runningWith(call: ApiCallTiming): List<ApiCallTiming> {
+internal fun List<CallTiming>.runningWith(call: CallTiming): List<CallTiming> {
     val others =
         filter { it.id != call.id && it.startedAtMillis < call.endedAtMillis && call.startedAtMillis < it.endedAtMillis }
     return if (others.isEmpty()) emptyList() else (others + call).sortedBy { it.id }
@@ -90,8 +90,8 @@ internal fun List<ApiCallTiming>.runningWith(call: ApiCallTiming): List<ApiCallT
 
 /** What "Share as text" sends: the call step by step, then the numbers of its API. */
 internal fun shareTextOf(
-    call: ApiCallTiming,
-    summary: ApiTimingSummary,
+    call: CallTiming,
+    summary: ApiSummary,
 ): String =
     buildString {
         fun row(vararg cells: String) {
@@ -111,14 +111,14 @@ internal fun shareTextOf(
     }
 
 /** One line per API, the slowest average first; an API with no counted call has empty numbers and is last. */
-internal fun List<ApiCallTiming>.totalsByApi(): List<ApiTotalStats> =
+internal fun List<CallTiming>.totalsByApi(): List<ApiTotalStats> =
     groupBy { it.api }
         .map { (api, calls) ->
             val counted = calls.filter { it.isCounted }.map { it.steps }
             ApiTotalStats(api = api, countedCalls = counted.size, total = counted.statsOf(TimingStep.TOTAL))
         }.sortedByDescending { it.total.average ?: -1.0 }
 
-private fun List<ApiTimingSteps>.statsOf(step: TimingStep): StepStats {
+private fun List<StepTimes>.statsOf(step: TimingStep): StepStats {
     // A step that did not happen is not a 0: a reused connection must not pull DNS down.
     val values = mapNotNull(step.millis)
     return StepStats(

@@ -15,8 +15,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /** The one menu style of these screens: a sheet with a title and full-width options. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,9 +28,9 @@ internal fun TimingSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    containerColor = ProfilerColors.surface,
+    containerColor = StopwatchColors.surface,
     tonalElevation = 0.dp,
-    scrimColor = ProfilerColors.scrim,
+    scrimColor = StopwatchColors.scrim,
     dragHandle = null,
     content = content,
 )
@@ -50,15 +50,15 @@ internal fun TimingSheetColumn(
     ) {
         Text(
             text = title,
-            style = ProfilerType.heading5Medium,
-            color = ProfilerColors.textPrimary,
+            style = StopwatchType.heading5Medium,
+            color = StopwatchColors.textPrimary,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         if (note != null) {
             Text(
                 text = note,
-                style = ProfilerType.labelSmallMedium,
-                color = ProfilerColors.textSecondary,
+                style = StopwatchType.labelSmallMedium,
+                color = StopwatchColors.textSecondary,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
@@ -78,17 +78,17 @@ internal fun TimingSheetOption(
         Column(modifier = Modifier.padding(vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = ProfilerType.bodySmallSemiBold,
-                color = if (isEnabled) ProfilerColors.title else ProfilerColors.inactive,
+                style = StopwatchType.bodySmallSemiBold,
+                color = if (isEnabled) StopwatchColors.title else StopwatchColors.inactive,
             )
             if (note.isNotEmpty()) {
                 Text(
                     text = note,
-                    style = ProfilerType.labelSmallMedium,
-                    color = if (isWarning) ProfilerColors.error else ProfilerColors.textSecondary,
+                    style = StopwatchType.labelSmallMedium,
+                    color = if (isWarning) StopwatchColors.error else StopwatchColors.textSecondary,
                 )
             }
         }
-        HorizontalDivider(color = ProfilerColors.cardBorder)
+        HorizontalDivider(color = StopwatchColors.cardBorder)
     }
 }

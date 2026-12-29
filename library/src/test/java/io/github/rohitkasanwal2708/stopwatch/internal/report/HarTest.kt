@@ -1,10 +1,10 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
 import io.github.rohitkasanwal2708.stopwatch.internal.HttpStopwatchFileProvider
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
@@ -67,7 +67,7 @@ class HarTest {
 
     @Test
     fun `a failed call puts the time it lost into the step it failed in`() {
-        val steps = ApiTimingSteps(send = 1.0, beforeRequest = 4.0, afterAnswer = 0.0, total = 10_005.0)
+        val steps = StepTimes(send = 1.0, beforeRequest = 4.0, afterAnswer = 0.0, total = 10_005.0)
         val failed =
             apiCall(httpStatus = null, error = "SocketTimeoutException", steps = steps)
                 .copy(outcome = CallOutcome(failedIn = FailedStep.WAIT, errorMessage = "timeout"))
@@ -85,8 +85,8 @@ class HarTest {
 
     @Test
     fun `the request carries the headers it was given, and what the server said becomes answer headers`() {
-        val says = ServerSays(timing = listOf(ServerTimingPart("db", 53.2, "Database"), ServerTimingPart("edge", 3.0)), server = "nginx", contentEncoding = "gzip")
-        val call = apiCall(api = "orders.create").copy(serverSays = says)
+        val says = ServerInfo(timing = listOf(ServerTimingPart("db", 53.2, "Database"), ServerTimingPart("edge", 3.0)), server = "nginx", contentEncoding = "gzip")
+        val call = apiCall(api = "orders.create").copy(serverInfo = says)
         val kept = exchange(method = "POST", requestBody = BodyText("{\"id\":7}", BodyNote.COMPLETE, "application/json", 8)).copy(responseHeaders = emptyList())
         val entry = entryOf(harOf(listOf(call)) { kept })
         assertThat(entry.getJSONObject("request").getString("method")).isEqualTo("POST")
@@ -107,7 +107,7 @@ class HarTest {
 
     @Test
     fun `only plain file names can be shared`() {
-        listOf("api-profiler-20261224-140211.har", "calls.csv", "a").forEach { assertThat(HttpStopwatchFileProvider.isExportName(it)).isTrue() }
+        listOf("http-stopwatch-20261224-140211.har", "calls.csv", "a").forEach { assertThat(HttpStopwatchFileProvider.isExportName(it)).isTrue() }
         listOf("", "../calls.json", "a/b.har", ".hidden", "name with space.har", "x".repeat(100)).forEach {
             assertThat(HttpStopwatchFileProvider.isExportName(it)).isFalse()
         }

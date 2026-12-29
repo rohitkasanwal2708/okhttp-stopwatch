@@ -15,17 +15,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,21 +35,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSummary
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiSummary
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.StepStats
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.TimingStep
 import io.github.rohitkasanwal2708.stopwatch.internal.report.TimingLine
-import io.github.rohitkasanwal2708.stopwatch.internal.report.formatMillis
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.BackHeader
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CallAgainButton
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.CallGraphCard
@@ -63,43 +57,42 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.RunningToget
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SegmentedControl
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ShareSheet
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SummaryGraphCard
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TimingNote
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.TotalsGraphCard
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.singleClickable
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /** One call, then the average, min and max of its API and of all APIs, as bars or as exact numbers. */
 @Composable
-internal fun ApiTimingDetailsScreen(
-    viewModel: ApiTimingDetailsViewModel,
+internal fun CallDetailsScreen(
+    viewModel: CallDetailsViewModel,
     callId: Long,
     onNavigateBack: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(callId) { viewModel.onEvent(ApiTimingDetailsUiEvent.ScreenOpened(callId)) }
+    LaunchedEffect(callId) { viewModel.onEvent(CallDetailsUiEvent.ScreenOpened(callId)) }
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ApiTimingDetailsUiEffect.CopyCurl -> context.copySensitive(effect.command)
-                is ApiTimingDetailsUiEffect.ShareText -> context.shareText(effect.text)
-                is ApiTimingDetailsUiEffect.ShareFile -> context.shareFile(effect.file)
+                is CallDetailsUiEffect.CopyCurl -> context.copySensitive(effect.command)
+                is CallDetailsUiEffect.ShareText -> context.shareText(effect.text)
+                is CallDetailsUiEffect.ShareFile -> context.shareFile(effect.file)
             }
         }
     }
 
-    ApiTimingDetailsContent(state = state, onEvent = viewModel::onEvent, onBack = onNavigateBack)
+    CallDetailsContent(state = state, onEvent = viewModel::onEvent, onBack = onNavigateBack)
 
     state.shareOptions?.let { ShareSheet(options = it, onEvent = viewModel::onEvent) }
 }
 
 @Composable
-internal fun ApiTimingDetailsContent(
-    state: ApiTimingDetailsUiState,
-    onEvent: (ApiTimingDetailsUiEvent) -> Unit,
+internal fun CallDetailsContent(
+    state: CallDetailsUiState,
+    onEvent: (CallDetailsUiEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,7 +100,7 @@ internal fun ApiTimingDetailsContent(
         modifier =
         modifier
             .fillMaxSize()
-            .background(ProfilerColors.page)
+            .background(StopwatchColors.page)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp),
@@ -115,19 +108,19 @@ internal fun ApiTimingDetailsContent(
         Box {
             BackHeader(
                 title = stringResource(R.string.httpstopwatch_details_title),
-                titleStyle = ProfilerType.heading5Medium,
+                titleStyle = StopwatchType.heading5Medium,
                 topGap = 10.dp,
                 onBack = onBack,
             )
             ShareButton(
-                onClick = { onEvent(ApiTimingDetailsUiEvent.ShareTapped) },
+                onClick = { onEvent(CallDetailsUiEvent.ShareTapped) },
                 modifier = Modifier.align(Alignment.BottomEnd),
             )
         }
         SegmentedControl(
             options = DetailsTab.entries,
             selected = state.tab,
-            onSelected = { onEvent(ApiTimingDetailsUiEvent.TabSelected(it)) },
+            onSelected = { onEvent(CallDetailsUiEvent.TabSelected(it)) },
             label = {
                 stringResource(
                     when (it) {
@@ -174,15 +167,15 @@ internal fun ApiTimingDetailsContent(
 
 @Composable
 private fun TimingTab(
-    state: ApiTimingDetailsUiState,
-    onEvent: (ApiTimingDetailsUiEvent) -> Unit,
+    state: CallDetailsUiState,
+    onEvent: (CallDetailsUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         SegmentedControl(
             options = TimingView.entries,
             selected = state.view,
-            onSelected = { onEvent(ApiTimingDetailsUiEvent.ViewSelected(it)) },
+            onSelected = { onEvent(CallDetailsUiEvent.ViewSelected(it)) },
             label = {
                 stringResource(
                     when (it) {
@@ -221,8 +214,8 @@ private fun NothingKept(
 ) {
     Text(
         text = listOfNotNull(stringResource(message), detail).joinToString("\n"),
-        style = ProfilerType.bodySmallMedium,
-        color = ProfilerColors.textSecondary,
+        style = StopwatchType.bodySmallMedium,
+        color = StopwatchColors.textSecondary,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
     )
@@ -230,8 +223,8 @@ private fun NothingKept(
 
 @Composable
 private fun GraphCards(
-    state: ApiTimingDetailsUiState,
-    onEvent: (ApiTimingDetailsUiEvent) -> Unit,
+    state: CallDetailsUiState,
+    onEvent: (CallDetailsUiEvent) -> Unit,
 ) {
     state.call?.let { call ->
         CallGraphCard(call) {
@@ -239,7 +232,7 @@ private fun GraphCards(
                 CallAgainButton(
                     isCalling = state.isCallingAgain,
                     isEnabled = !state.isBusy,
-                    onClick = { onEvent(ApiTimingDetailsUiEvent.CallAgainTapped) },
+                    onClick = { onEvent(CallDetailsUiEvent.CallAgainTapped) },
                 )
             }
         }
@@ -252,43 +245,13 @@ private fun GraphCards(
                 CallMoreButton(
                     extraCall = state.extraCall,
                     isEnabled = !state.isBusy,
-                    onClick = { onEvent(ApiTimingDetailsUiEvent.CallMoreTapped) },
+                    onClick = { onEvent(CallDetailsUiEvent.CallMoreTapped) },
                 )
             }
         }
     }
     state.allApisSummary?.let { SummaryGraphCard(title = R.string.httpstopwatch_details_all_title, summary = it) }
     if (state.totalsByApi.isNotEmpty()) TotalsGraphCard(state.totalsByApi)
-}
-
-@Composable
-private fun NumberCards(state: ApiTimingDetailsUiState) {
-    state.call?.let { call ->
-        TimingCard(title = call.api) {
-            // Long-press copies a line, for a bug report.
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(LINE_GAP)) {
-                    state.lines.forEach { DetailLine(it) }
-                }
-            }
-        }
-    }
-    state.summary?.let { SummaryCard(title = R.string.httpstopwatch_details_summary_title, summary = it) }
-    state.allApisSummary?.let { SummaryCard(title = R.string.httpstopwatch_details_all_title, summary = it) }
-    if (state.totalsByApi.isNotEmpty()) TotalsByApiCard(state.totalsByApi)
-}
-
-@Composable
-private fun SummaryCard(
-    @StringRes title: Int,
-    summary: ApiTimingSummary,
-) {
-    TimingCard(title = stringResource(title)) {
-        TimingNote(stringResource(R.string.httpstopwatch_details_summary_calls, summary.countedCalls, summary.newConnections))
-        TimingNote(medianText(summary))
-        SummaryHeader(R.string.httpstopwatch_details_step)
-        summary.steps.forEach { StatsRow(label = it.step.label, stats = it, depth = it.step.depth) }
-    }
 }
 
 @Composable
@@ -301,8 +264,8 @@ internal fun ShareButton(
         modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(ProfilerColors.backFill)
-            .border(1.dp, ProfilerColors.backBorder, CircleShape)
+            .background(StopwatchColors.backFill)
+            .border(1.dp, StopwatchColors.backBorder, CircleShape)
             .singleClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -330,119 +293,16 @@ private fun Context.shareText(text: String) {
     startActivity(Intent.createChooser(send, null))
 }
 
-/** Every API against the others by total time, the slowest first. */
-@Composable
-private fun TotalsByApiCard(totals: List<ApiTotalStats>) {
-    TimingCard(title = stringResource(R.string.httpstopwatch_details_each_title)) {
-        SummaryHeader(R.string.httpstopwatch_details_each_label)
-        totals.forEach { api ->
-            StatsRow(
-                label = stringResource(R.string.httpstopwatch_details_each_calls, api.api, api.countedCalls),
-                stats = api.total,
-                depth = PLAIN_DEPTH,
-                isIndented = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SummaryHeader(@StringRes label: Int) =
-    SummaryRow(
-        label = stringResource(label),
-        average = stringResource(R.string.httpstopwatch_details_average),
-        min = stringResource(R.string.httpstopwatch_details_min),
-        max = stringResource(R.string.httpstopwatch_details_max),
-        depth = 0,
-    )
-
-@Composable
-private fun StatsRow(
-    label: String,
-    stats: StepStats,
-    depth: Int,
-    isIndented: Boolean = true,
-) = SummaryRow(
-    label = label,
-    average = stats.average.withoutUnit(),
-    min = stats.min.withoutUnit(),
-    max = stats.max.withoutUnit(),
-    depth = depth,
-    isIndented = isIndented,
-)
-
-@Composable
-private fun DetailLine(line: TimingLine) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = line.label,
-            style = lineStyle(line.depth),
-            color = ProfilerColors.textSecondary,
-            modifier = Modifier.width(LABEL_WIDTH).padding(start = indent(line.depth)),
-        )
-        Text(
-            text = line.value,
-            style = lineStyle(line.depth),
-            color = ProfilerColors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun SummaryRow(
-    label: String,
-    average: String,
-    min: String,
-    max: String,
-    depth: Int,
-    isIndented: Boolean = true,
-) {
-    Row {
-        Text(
-            text = label,
-            style = lineStyle(depth),
-            color = ProfilerColors.textSecondary,
-            modifier = Modifier.weight(1f).padding(start = if (isIndented) indent(depth) else 0.dp, end = 4.dp),
-        )
-        listOf(average, min, max).forEach { value ->
-            Text(
-                text = value,
-                style = lineStyle(depth),
-                color = ProfilerColors.textPrimary,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(NUMBER_WIDTH),
-            )
-        }
-    }
-}
-
-@Composable
-private fun medianText(summary: ApiTimingSummary): String {
-    val median = stringResource(R.string.httpstopwatch_details_median, formatMillis(summary.median))
-    val ninety = summary.ninetyPercentUnder ?: return median
-    return median + "  ·  " + stringResource(R.string.httpstopwatch_details_ninety, formatMillis(ninety))
-}
-
-/** The groups (total, connection, request, app code) stand out from the steps inside them. */
-@Composable
-private fun lineStyle(depth: Int): TextStyle =
-    if (depth < PLAIN_DEPTH) ProfilerType.labelSmallBold else ProfilerType.labelSmallMedium
-
-private fun indent(depth: Int): Dp = 10.dp * depth
-
-private fun Double?.withoutUnit(): String = formatMillis(this).removeSuffix(" ms")
-
 @Preview(widthDp = 360, heightDp = 780)
 @Composable
-private fun ApiTimingDetailsContentPreview() {
-    ProfilerTheme {
-        ApiTimingDetailsContent(
+private fun CallDetailsContentPreview() {
+    StopwatchTheme {
+        CallDetailsContent(
             state =
-            ApiTimingDetailsUiState(
+            CallDetailsUiState(
                 view = TimingView.NUMBERS,
                 call =
-                ApiCallTiming(
+                CallTiming(
                     id = 1,
                     startedAtMillis = 0,
                     api = "POST /v1/home",
@@ -451,7 +311,7 @@ private fun ApiTimingDetailsContentPreview() {
                     hadTokenRefresh = false,
                     connection = "h2, TLSv1.3",
                     url = "",
-                    steps = ApiTimingSteps(beforeRequest = 6.0, afterAnswer = 9.4, total = 612.4),
+                    steps = StepTimes(beforeRequest = 6.0, afterAnswer = 9.4, total = 612.4),
                 ),
                 lines =
                 listOf(
@@ -462,7 +322,7 @@ private fun ApiTimingDetailsContentPreview() {
                     TimingLine("DNS lookup", "21.0 ms", depth = 2),
                 ),
                 summary =
-                ApiTimingSummary(
+                ApiSummary(
                     countedCalls = 12,
                     newConnections = 3,
                     steps = TimingStep.entries.map { StepStats(step = it, average = 501.2, min = 388.0, max = 1_204.6) },
@@ -484,7 +344,4 @@ private fun ApiTimingDetailsContentPreview() {
     }
 }
 
-private const val PLAIN_DEPTH = 2
-private val LINE_GAP = 6.dp
-private val LABEL_WIDTH = 140.dp
-private val NUMBER_WIDTH = 56.dp
+internal const val PLAIN_DEPTH = 2

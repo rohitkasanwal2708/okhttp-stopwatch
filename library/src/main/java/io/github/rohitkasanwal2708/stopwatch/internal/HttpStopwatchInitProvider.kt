@@ -6,12 +6,12 @@ import android.database.Cursor
 import android.net.Uri
 
 /**
- * Hands the application context to the profiler, so the app needs no init call. Android creates it
+ * Hands the application context to the stopwatch, so the app needs no init call. Android creates it
  * before `Application.onCreate`; it only stores one reference and does no other work.
  */
 internal class HttpStopwatchInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
-        Profiler.appContext = context?.applicationContext
+        StopwatchCore.appContext = context?.applicationContext
         return true
     }
 

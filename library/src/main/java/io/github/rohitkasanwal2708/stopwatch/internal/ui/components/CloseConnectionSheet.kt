@@ -8,16 +8,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.rohitkasanwal2708.stopwatch.R
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.ApiTimingsUiEvent
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.CallsUiEvent
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
 
 /** What to call once the connection is closed: the last API, any other one, or nothing. */
 @Composable
 internal fun CloseConnectionSheet(
     apis: List<RepeatableApi>,
-    onEvent: (ApiTimingsUiEvent) -> Unit,
+    onEvent: (CallsUiEvent) -> Unit,
 ) {
-    TimingSheet(onDismiss = { onEvent(ApiTimingsUiEvent.SheetDismissed) }) {
+    TimingSheet(onDismiss = { onEvent(CallsUiEvent.SheetDismissed) }) {
         CloseConnectionSheetContent(apis = apis, onEvent = onEvent)
     }
 }
@@ -25,7 +25,7 @@ internal fun CloseConnectionSheet(
 @Composable
 private fun CloseConnectionSheetContent(
     apis: List<RepeatableApi>,
-    onEvent: (ApiTimingsUiEvent) -> Unit,
+    onEvent: (CallsUiEvent) -> Unit,
 ) {
     TimingSheetColumn(
         title = stringResource(R.string.httpstopwatch_list_sheet_title),
@@ -36,13 +36,13 @@ private fun CloseConnectionSheetContent(
                 TimingSheetOption(
                     label = api.api,
                     note = if (api.isLast) stringResource(R.string.httpstopwatch_list_last_call) else "",
-                    onClick = { onEvent(ApiTimingsUiEvent.RepeatTapped(api)) },
+                    onClick = { onEvent(CallsUiEvent.RepeatTapped(api)) },
                 )
             }
         }
         TimingSheetOption(
             label = stringResource(R.string.httpstopwatch_list_only_close),
-            onClick = { onEvent(ApiTimingsUiEvent.OnlyCloseTapped) },
+            onClick = { onEvent(CallsUiEvent.OnlyCloseTapped) },
         )
     }
 }
@@ -51,7 +51,7 @@ private fun CloseConnectionSheetContent(
 @Preview(showBackground = true, widthDp = 360)
 @Composable
 private fun CloseConnectionSheetPreview() {
-    ProfilerTheme {
+    StopwatchTheme {
         CloseConnectionSheetContent(
             apis =
             listOf(

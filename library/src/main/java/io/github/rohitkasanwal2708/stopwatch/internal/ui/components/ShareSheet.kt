@@ -3,16 +3,16 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.ApiTimingDetailsUiEvent
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.CallDetailsUiEvent
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.ShareOptions
 
 /** The ways to hand a call to someone else. The cURL option says what it holds before it is copied. */
 @Composable
 internal fun ShareSheet(
     options: ShareOptions,
-    onEvent: (ApiTimingDetailsUiEvent) -> Unit,
+    onEvent: (CallDetailsUiEvent) -> Unit,
 ) {
-    TimingSheet(onDismiss = { onEvent(ApiTimingDetailsUiEvent.SheetDismissed) }) {
+    TimingSheet(onDismiss = { onEvent(CallDetailsUiEvent.SheetDismissed) }) {
         TimingSheetColumn(title = stringResource(R.string.httpstopwatch_share_title)) {
             TimingSheetOption(
                 label = stringResource(R.string.httpstopwatch_share_curl),
@@ -26,17 +26,17 @@ internal fun ShareSheet(
                 ),
                 isWarning = options.hasRequest && options.changesData,
                 isEnabled = options.hasRequest,
-                onClick = { onEvent(ApiTimingDetailsUiEvent.CopyCurlTapped) },
+                onClick = { onEvent(CallDetailsUiEvent.CopyCurlTapped) },
             )
             TimingSheetOption(
                 label = stringResource(R.string.httpstopwatch_share_text),
                 note = stringResource(R.string.httpstopwatch_share_text_note),
-                onClick = { onEvent(ApiTimingDetailsUiEvent.ShareTextTapped) },
+                onClick = { onEvent(CallDetailsUiEvent.ShareTextTapped) },
             )
             TimingSheetOption(
                 label = stringResource(R.string.httpstopwatch_share_har),
                 note = stringResource(R.string.httpstopwatch_share_har_note),
-                onClick = { onEvent(ApiTimingDetailsUiEvent.ShareHarTapped) },
+                onClick = { onEvent(CallDetailsUiEvent.ShareHarTapped) },
             )
         }
     }

@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.model
 
 /** One finished API call. It never holds a header, a body, a token or the URL's query. */
-internal data class ApiCallTiming(
+internal data class CallTiming(
     /** Unique, and higher for a later start. */
     val id: Long,
     val startedAtMillis: Long,
@@ -15,7 +15,7 @@ internal data class ApiCallTiming(
     /** Protocol, TLS version and server address. */
     val connection: String,
     val url: String,
-    val steps: ApiTimingSteps,
+    val steps: StepTimes,
     /** `Wi-Fi + VPN`; null when it is not known, as for calls saved by an older build. */
     val network: String? = null,
     /** Size of the answer's body as it came over the network, so compressed. */
@@ -23,7 +23,7 @@ internal data class ApiCallTiming(
     /** Null for a call saved before this was recorded. */
     val outcome: CallOutcome? = null,
     /** Null when no answer came from the network, and for a call saved before this was recorded. */
-    val serverSays: ServerSays? = null,
+    val serverInfo: ServerInfo? = null,
 ) {
     /** Only a normal answer from the server says how fast an API is. */
     val isCounted: Boolean
@@ -41,7 +41,7 @@ internal data class ApiCallTiming(
 }
 
 /** How long each step took, in milliseconds. Null means the step did not happen. */
-internal data class ApiTimingSteps(
+internal data class StepTimes(
     val dns: Double? = null,
     val connect: Double? = null,
     val tls: Double? = null,

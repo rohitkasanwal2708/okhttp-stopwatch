@@ -34,11 +34,11 @@ object PublicApiUsage {
                 .redactJsonFields("password", "otp")
                 .slowCallMillis(HttpStopwatchConfig.DEFAULT_SLOW_CALL_MILLIS)
                 .logTag(HttpStopwatchConfig.DEFAULT_LOG_TAG)
-                .apiName { request -> "${request.method} ${request.url.encodedPath}" }
+                .apiNamer { request -> "${request.method} ${request.url.encodedPath}" }
                 .graphQlOperationNames(true)
                 .safeToRepeat { request -> request.method == "GET" }
-                .tokenRefresh { request -> request.url.encodedPath.endsWith("/token") }
-                .notification(false)
+                .tokenRefreshRequests { request -> request.url.encodedPath.endsWith("/token") }
+                .showNotification(false)
                 .build(),
         )
     }
@@ -53,7 +53,7 @@ object PublicApiUsage {
 
     fun attach(client: OkHttpClient): OkHttpClient = HttpStopwatch.attach(client)
 
-    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = HttpStopwatch.install(builder)
+    fun addTo(builder: OkHttpClient.Builder): OkHttpClient.Builder = HttpStopwatch.addTo(builder)
 
     fun oneLine(): OkHttpClient = OkHttpClient.Builder().addHttpStopwatch().build()
 

@@ -1,12 +1,12 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
 import okhttp3.Headers
 
-/** Picks the few headers that explain an answer. Runs on the background lane, never on the call's thread. */
-internal fun serverSaysOf(headers: Headers): ServerSays =
-    ServerSays(
+/** Picks the few headers that explain an answer. Runs on the background queue, never on the call's thread. */
+internal fun serverInfoOf(headers: Headers): ServerInfo =
+    ServerInfo(
         timing = parseServerTiming(headers.values("Server-Timing")),
         server = headers.short("Server"),
         via = headers.short("Via"),

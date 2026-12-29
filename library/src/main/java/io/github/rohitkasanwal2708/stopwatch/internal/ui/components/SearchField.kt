@@ -23,8 +23,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /** One line to type a search into, with a way to empty it. */
 @Composable
@@ -42,18 +42,18 @@ internal fun SearchField(
             .fillMaxWidth()
             .heightIn(min = FIELD_HEIGHT)
             .clip(RoundedCornerShape(FIELD_RADIUS))
-            .background(ProfilerColors.track)
+            .background(StopwatchColors.track)
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text(text = hint, style = ProfilerType.bodySmallMedium, color = ProfilerColors.textSecondary, maxLines = 1)
+            if (text.isEmpty()) Text(text = hint, style = StopwatchType.bodySmallMedium, color = StopwatchColors.textSecondary, maxLines = 1)
             BasicTextField(
                 value = text,
                 onValueChange = onChange,
                 singleLine = true,
-                textStyle = ProfilerType.bodySmallMedium.copy(color = ProfilerColors.textPrimary),
-                cursorBrush = SolidColor(ProfilerColors.accent),
+                textStyle = StopwatchType.bodySmallMedium.copy(color = StopwatchColors.textPrimary),
+                cursorBrush = SolidColor(StopwatchColors.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions =
                 KeyboardActions(
@@ -68,8 +68,8 @@ internal fun SearchField(
         if (text.isNotEmpty()) {
             Text(
                 text = "✕",
-                style = ProfilerType.bodySmallSemiBold,
-                color = ProfilerColors.textLabel,
+                style = StopwatchType.bodySmallSemiBold,
+                color = StopwatchColors.textLabel,
                 modifier =
                 Modifier
                     .clip(RoundedCornerShape(FIELD_RADIUS))

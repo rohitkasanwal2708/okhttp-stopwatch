@@ -1,5 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiMedian
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
 import io.github.rohitkasanwal2708.stopwatch.internal.data.BaselineStore
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps

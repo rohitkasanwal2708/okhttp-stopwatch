@@ -50,8 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SearchField
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.report.formatMillis
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ActionSpinner
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.ApiFilterSheet
@@ -63,15 +63,15 @@ import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.QuickFilterR
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.apiCallNotes
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.isFailed
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.singleClickable
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 import kotlinx.coroutines.launch
 
 /** The last API calls, newest first, and the buttons that close the connection and clear the list. */
 @Composable
-internal fun ApiTimingsScreen(
-    viewModel: ApiTimingsViewModel,
+internal fun CallsScreen(
+    viewModel: CallsViewModel,
     onNavigateToDetails: (callId: Long) -> Unit,
     onNavigateBack: () -> Unit,
     tabs: @Composable () -> Unit = {},
@@ -81,17 +81,17 @@ internal fun ApiTimingsScreen(
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is ApiTimingsUiEffect.OpenDetails -> onNavigateToDetails(effect.callId)
-                ApiTimingsUiEffect.ShowConnectionClosed ->
+                is CallsUiEffect.OpenDetails -> onNavigateToDetails(effect.callId)
+                CallsUiEffect.ShowConnectionClosed ->
                     Toast.makeText(context, R.string.httpstopwatch_list_closed, Toast.LENGTH_SHORT).show()
-                ApiTimingsUiEffect.ShowConnectionStillOpen ->
+                CallsUiEffect.ShowConnectionStillOpen ->
                     Toast.makeText(context, R.string.httpstopwatch_list_not_closed, Toast.LENGTH_SHORT).show()
-                is ApiTimingsUiEffect.ShareFile -> context.shareFile(effect.file)
+                is CallsUiEffect.ShareFile -> context.shareFile(effect.file)
             }
         }
     }
 
-    ApiTimingsContent(state = state, onEvent = viewModel::onEvent, onBack = onNavigateBack, tabs = tabs)
+    CallsContent(state = state, onEvent = viewModel::onEvent, onBack = onNavigateBack, tabs = tabs)
 
     state.repeatableApis?.let { apis -> CloseConnectionSheet(apis = apis, onEvent = viewModel::onEvent) }
     if (state.isFilterOpen) ApiFilterSheet(apis = state.apis, onEvent = viewModel::onEvent)
@@ -99,9 +99,9 @@ internal fun ApiTimingsScreen(
 }
 
 @Composable
-internal fun ApiTimingsContent(
-    state: ApiTimingsUiState,
-    onEvent: (ApiTimingsUiEvent) -> Unit,
+internal fun CallsContent(
+    state: CallsUiState,
+    onEvent: (CallsUiEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     tabs: @Composable () -> Unit = {},
@@ -110,7 +110,7 @@ internal fun ApiTimingsContent(
     val scope = rememberCoroutineScope()
     val ids = remember(state.calls) { state.calls.map { it.id } }
     val currentIds by rememberUpdatedState(ids)
-    val newCalls = remember { NewCalls() }
+    val tracker = remember { NewCallTracker() }
     var unseenCalls by remember { mutableIntStateOf(0) }
     val isAtTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // Keyed rows hold their place when calls land above them. At the top the list follows the new
@@ -118,13 +118,13 @@ internal fun ApiTimingsContent(
     LaunchedEffect(ids) {
         val firstVisible = listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long
         val list = Triple(state.filter, state.sort, state.quick)
-        val update = newCalls.onRows(list, ids, firstVisible, listState.firstVisibleItemIndex)
+        val update = tracker.onRows(list, ids, firstVisible, listState.firstVisibleItemIndex)
         if (update.scrollsToTop) listState.scrollToItem(0)
         unseenCalls = update.unseen
     }
     LaunchedEffect(isAtTop) {
         if (isAtTop) {
-            newCalls.onReachedTop(currentIds)
+            tracker.onReachedTop(currentIds)
             unseenCalls = 0
         }
     }
@@ -132,7 +132,7 @@ internal fun ApiTimingsContent(
         modifier =
         modifier
             .fillMaxSize()
-            .background(ProfilerColors.page)
+            .background(StopwatchColors.page)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = PAGE_INSET),
@@ -140,13 +140,13 @@ internal fun ApiTimingsContent(
         Box {
             BackHeader(
                 title = stringResource(R.string.httpstopwatch_list_title),
-                titleStyle = ProfilerType.heading5Medium,
+                titleStyle = StopwatchType.heading5Medium,
                 topGap = HEADER_TOP_GAP,
                 onBack = onBack,
             )
             // Shares every kept call as one file; there is nothing to share before the first call.
             if (state.apis.isNotEmpty()) {
-                ShareButton(onClick = { onEvent(ApiTimingsUiEvent.ShareTapped) }, modifier = Modifier.align(Alignment.BottomEnd))
+                ShareButton(onClick = { onEvent(CallsUiEvent.ShareTapped) }, modifier = Modifier.align(Alignment.BottomEnd))
             }
         }
         tabs()
@@ -158,30 +158,30 @@ internal fun ApiTimingsContent(
             if (state.canCloseConnections) {
                 ActionPill(
                     label = R.string.httpstopwatch_list_close,
-                    fill = ProfilerColors.primary,
-                    labelColor = ProfilerColors.surface,
+                    fill = StopwatchColors.primary,
+                    labelColor = StopwatchColors.surface,
                     isLoading = state.isWorking,
-                    onClick = { onEvent(ApiTimingsUiEvent.CloseConnectionTapped) },
+                    onClick = { onEvent(CallsUiEvent.CloseConnectionTapped) },
                     modifier = Modifier.weight(1f),
                 )
             }
             ActionPill(
                 label = R.string.httpstopwatch_list_clear,
-                fill = ProfilerColors.primaryLight,
-                labelColor = ProfilerColors.primary,
+                fill = StopwatchColors.primaryLight,
+                labelColor = StopwatchColors.primary,
                 isLoading = false,
-                onClick = { onEvent(ApiTimingsUiEvent.ClearTapped) },
+                onClick = { onEvent(CallsUiEvent.ClearTapped) },
                 modifier = Modifier.weight(1f),
             )
         }
         if (state.apis.size > 1) {
-            FilterRow(filter = state.filter, calls = state.calls.size, onClick = { onEvent(ApiTimingsUiEvent.FilterTapped) })
+            FilterRow(filter = state.filter, calls = state.calls.size, onClick = { onEvent(CallsUiEvent.FilterTapped) })
         }
         if (state.apis.isNotEmpty()) {
             SearchField(
                 text = state.query,
                 hint = stringResource(R.string.httpstopwatch_list_search),
-                onChange = { onEvent(ApiTimingsUiEvent.SearchChanged(it)) },
+                onChange = { onEvent(CallsUiEvent.SearchChanged(it)) },
                 modifier = Modifier.padding(bottom = 12.dp),
             )
         }
@@ -189,8 +189,8 @@ internal fun ApiTimingsContent(
         if (state.running.isNotEmpty()) {
             Text(
                 text = pluralStringResource(R.plurals.httpstopwatch_list_running, state.running.size, state.running.size, state.running.first().api),
-                style = ProfilerType.labelSmallMedium,
-                color = ProfilerColors.accent,
+                style = StopwatchType.labelSmallMedium,
+                color = StopwatchColors.accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
@@ -206,8 +206,8 @@ internal fun ApiTimingsContent(
                         else -> R.string.httpstopwatch_list_empty
                     },
                 ),
-                style = ProfilerType.bodySmallMedium,
-                color = ProfilerColors.textSecondary,
+                style = StopwatchType.bodySmallMedium,
+                color = StopwatchColors.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
             )
@@ -220,7 +220,7 @@ internal fun ApiTimingsContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.calls, key = { it.id }) { call ->
-                    ApiCallRow(call = call, onClick = { onEvent(ApiTimingsUiEvent.CallTapped(call.id)) })
+                    ApiCallRow(call = call, onClick = { onEvent(CallsUiEvent.CallTapped(call.id)) })
                 }
             }
             if (unseenCalls > 0) {
@@ -245,18 +245,18 @@ private fun NewCallsChip(
     Box(
         modifier =
         modifier
-            .shadow(elevation = 3.dp, shape = shape, ambientColor = ProfilerColors.backShadow, spotColor = ProfilerColors.backShadow)
+            .shadow(elevation = 3.dp, shape = shape, ambientColor = StopwatchColors.backShadow, spotColor = StopwatchColors.backShadow)
             .heightIn(min = 32.dp)
             .clip(shape)
-            .background(ProfilerColors.primary)
+            .background(StopwatchColors.primary)
             .singleClickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = pluralStringResource(R.plurals.httpstopwatch_list_new_calls, count, count),
-            style = ProfilerType.labelSmallBold,
-            color = ProfilerColors.surface,
+            style = StopwatchType.labelSmallBold,
+            color = StopwatchColors.surface,
         )
     }
 }
@@ -274,19 +274,19 @@ private fun FilterRow(
     ) {
         Text(
             text = filter ?: stringResource(R.string.httpstopwatch_list_filter_all),
-            style = ProfilerType.bodySmallSemiBold,
-            color = ProfilerColors.accent,
+            style = StopwatchType.bodySmallSemiBold,
+            color = StopwatchColors.accent,
         )
         Image(
             painter = painterResource(R.drawable.httpstopwatch_ic_chevron),
             contentDescription = stringResource(R.string.httpstopwatch_list_filter_title),
-            colorFilter = ColorFilter.tint(ProfilerColors.accent),
+            colorFilter = ColorFilter.tint(StopwatchColors.accent),
             modifier = Modifier.padding(start = 6.dp).size(12.dp).rotate(QUARTER_TURN),
         )
         Text(
             text = stringResource(R.string.httpstopwatch_list_filter_calls, calls),
-            style = ProfilerType.labelSmallMedium,
-            color = ProfilerColors.textSecondary,
+            style = StopwatchType.labelSmallMedium,
+            color = StopwatchColors.textSecondary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
@@ -296,7 +296,7 @@ private fun FilterRow(
 /** Method, path and total time over the status, the start time and what was special about the call. */
 @Composable
 private fun ApiCallRow(
-    call: ApiCallTiming,
+    call: CallTiming,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -305,8 +305,8 @@ private fun ApiCallRow(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(ProfilerColors.surface)
-            .border(1.dp, ProfilerColors.cardBorder, shape)
+            .background(StopwatchColors.surface)
+            .border(1.dp, StopwatchColors.cardBorder, shape)
             .singleClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -314,20 +314,20 @@ private fun ApiCallRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = call.api,
-                style = ProfilerType.bodySmallSemiBold,
-                color = ProfilerColors.title,
+                style = StopwatchType.bodySmallSemiBold,
+                color = StopwatchColors.title,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = formatMillis(call.steps.total),
-                style = ProfilerType.bodySmallSemiBold,
-                color = if (call.isSlow(LocalSlowCallMillis.current)) ProfilerColors.error else ProfilerColors.accent,
+                style = StopwatchType.bodySmallSemiBold,
+                color = if (call.isSlow(LocalSlowCallMillis.current)) StopwatchColors.error else StopwatchColors.accent,
             )
         }
         Text(
             text = apiCallNotes(call),
-            style = ProfilerType.labelSmallMedium,
-            color = if (call.isFailed) ProfilerColors.error else ProfilerColors.textSecondary,
+            style = StopwatchType.labelSmallMedium,
+            color = if (call.isFailed) StopwatchColors.error else StopwatchColors.textSecondary,
         )
     }
 }
@@ -354,7 +354,7 @@ private fun ActionPill(
         // Laid out but invisible while loading, so the pill keeps its size.
         Text(
             text = stringResource(label),
-            style = ProfilerType.buttonSmallSemiBold,
+            style = StopwatchType.buttonSmallSemiBold,
             color = labelColor,
             textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (isLoading) 0f else 1f),
@@ -365,10 +365,10 @@ private fun ActionPill(
 
 @Preview(widthDp = 360, heightDp = 780)
 @Composable
-private fun ApiTimingsContentPreview() {
-    val reused = ApiTimingSteps(send = 0.6, wait = 421.0, download = 2.1, beforeRequest = 6.0, afterAnswer = 9.4, total = 440.1)
+private fun CallsContentPreview() {
+    val reused = StepTimes(send = 0.6, wait = 421.0, download = 2.1, beforeRequest = 6.0, afterAnswer = 9.4, total = 440.1)
     val call =
-        ApiCallTiming(
+        CallTiming(
             id = 1,
             startedAtMillis = 0,
             api = "POST /v1/home",
@@ -379,10 +379,10 @@ private fun ApiTimingsContentPreview() {
             url = "",
             steps = reused,
         )
-    ProfilerTheme {
-        ApiTimingsContent(
+    StopwatchTheme {
+        CallsContent(
             state =
-            ApiTimingsUiState(
+            CallsUiState(
                 canCloseConnections = true,
                 allCalls = 3,
                 failedCalls = 1,

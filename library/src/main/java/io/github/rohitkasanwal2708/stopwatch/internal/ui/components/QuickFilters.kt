@@ -20,12 +20,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.ApiTimingsUiEvent
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.ApiTimingsUiState
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.CallsUiEvent
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.CallsUiState
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.CallSort
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.QuickFilter
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 import java.util.Locale
 
 /** From how many milliseconds a call is shown as slow. The app sets it in its config. */
@@ -37,8 +37,8 @@ internal val LocalSlowCallMillis = staticCompositionLocalOf { HttpStopwatchConfi
  */
 @Composable
 internal fun QuickFilterRow(
-    state: ApiTimingsUiState,
-    onEvent: (ApiTimingsUiEvent) -> Unit,
+    state: CallsUiState,
+    onEvent: (CallsUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -49,18 +49,18 @@ internal fun QuickFilterRow(
         QuickChip(
             text = stringResource(if (state.sort == CallSort.SLOWEST) R.string.httpstopwatch_list_sort_slowest else R.string.httpstopwatch_list_sort_newest),
             isSelected = state.sort == CallSort.SLOWEST,
-            onClick = { onEvent(ApiTimingsUiEvent.SortTapped) },
+            onClick = { onEvent(CallsUiEvent.SortTapped) },
         )
         Spacer(modifier = Modifier.weight(1f))
         QuickChip(
             text = stringResource(R.string.httpstopwatch_list_quick_slow, formatThreshold(state.slowMillis), state.slowCalls),
             isSelected = state.quick == QuickFilter.SLOW,
-            onClick = { onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.SLOW)) },
+            onClick = { onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.SLOW)) },
         )
         QuickChip(
             text = stringResource(R.string.httpstopwatch_list_quick_failed, state.failedCalls),
             isSelected = state.quick == QuickFilter.FAILED,
-            onClick = { onEvent(ApiTimingsUiEvent.QuickFilterTapped(QuickFilter.FAILED)) },
+            onClick = { onEvent(CallsUiEvent.QuickFilterTapped(QuickFilter.FAILED)) },
         )
     }
 }
@@ -77,16 +77,16 @@ private fun QuickChip(
         Modifier
             .heightIn(min = 32.dp)
             .clip(shape)
-            .background(if (isSelected) ProfilerColors.primaryLight else ProfilerColors.surface)
-            .border(1.dp, if (isSelected) ProfilerColors.primaryLight else ProfilerColors.cardBorder, shape)
+            .background(if (isSelected) StopwatchColors.primaryLight else StopwatchColors.surface)
+            .border(1.dp, if (isSelected) StopwatchColors.primaryLight else StopwatchColors.cardBorder, shape)
             .singleClickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = ProfilerType.labelSmallBold,
-            color = if (isSelected) ProfilerColors.primary else ProfilerColors.textLabel,
+            style = StopwatchType.labelSmallBold,
+            color = if (isSelected) StopwatchColors.primary else StopwatchColors.textLabel,
             maxLines = 1,
         )
     }

@@ -1,15 +1,15 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.data.Mark
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Mark
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 
 /**
  * Calls that belong together, such as everything one screen asked for when it opened: each started
- * less than [BURST_GAP_MILLIS] after the one before it ended.
+ * less than [GROUP_GAP_MILLIS] after the one before it ended.
  */
-internal data class Burst(
+internal data class CallGroup(
     /** In the order they started. Never empty. */
-    val calls: List<ApiCallTiming>,
+    val calls: List<CallTiming>,
     /** What the app called this moment with `HttpStopwatch.mark`, if it did. */
     val label: String?,
     /** The most calls that were running at one moment. */
@@ -22,28 +22,28 @@ internal data class Burst(
     val lengthMillis: Long
         get() = (calls.maxOf { it.endedAtMillis } - startedAtMillis).coerceAtLeast(1)
 
-    /** Unique, and the same while more calls join the burst. */
+    /** Unique, and the same while more calls join the group. */
     val id: Long
         get() = calls.first().id
 }
 
 /**
- * The calls as bursts, the newest burst first. A quiet gap ends a burst, and so does a mark: calls
- * that start after a mark are a new burst with the mark's name.
+ * The calls as callGroups, the newest group first. A quiet gap ends a group, and so does a mark: calls
+ * that start after a mark are a new group with the mark's name.
  */
-internal fun List<ApiCallTiming>.bursts(
+internal fun List<CallTiming>.callGroups(
     marks: List<Mark> = emptyList(),
-    gapMillis: Long = BURST_GAP_MILLIS,
-): List<Burst> {
+    gapMillis: Long = GROUP_GAP_MILLIS,
+): List<CallGroup> {
     val byTime = marks.sortedBy { it.atMillis }
-    val groups = ArrayList<MutableList<ApiCallTiming>>()
+    val groups = ArrayList<MutableList<CallTiming>>()
     val labels = ArrayList<String?>()
     var end = Long.MIN_VALUE
     var previousStart = Long.MIN_VALUE
     for (call in sortedWith(compareBy({ it.startedAtMillis }, { it.id }))) {
         val mark = byTime.lastOrNull { it.atMillis > previousStart && it.atMillis <= call.startedAtMillis }
         if (groups.isEmpty() || mark != null || call.startedAtMillis - end >= gapMillis) {
-            groups += ArrayList<ApiCallTiming>()
+            groups += ArrayList<CallTiming>()
             labels += mark?.label
             end = call.endedAtMillis
         }
@@ -51,11 +51,11 @@ internal fun List<ApiCallTiming>.bursts(
         end = maxOf(end, call.endedAtMillis)
         previousStart = call.startedAtMillis
     }
-    return groups.indices.reversed().map { Burst(calls = groups[it], label = labels[it], atTheSameTime = groups[it].mostAtOnce()) }
+    return groups.indices.reversed().map { CallGroup(calls = groups[it], label = labels[it], atTheSameTime = groups[it].mostAtOnce()) }
 }
 
 /** A call that ends in the same millisecond another starts is not counted as running with it. */
-private fun List<ApiCallTiming>.mostAtOnce(): Int {
+private fun List<CallTiming>.mostAtOnce(): Int {
     val changes = flatMap { listOf(it.startedAtMillis to 1, it.endedAtMillis.coerceAtLeast(it.startedAtMillis + 1) to -1) }
     var running = 0
     var most = 0
@@ -66,4 +66,4 @@ private fun List<ApiCallTiming>.mostAtOnce(): Int {
     return most
 }
 
-internal const val BURST_GAP_MILLIS = 2_000L
+internal const val GROUP_GAP_MILLIS = 2_000L

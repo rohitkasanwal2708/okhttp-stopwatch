@@ -1,12 +1,11 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
-import io.github.rohitkasanwal2708.stopwatch.internal.report.toLogLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
@@ -22,16 +21,16 @@ import java.util.WeakHashMap
 /**
  * Times the calls of every client that carries the stopwatch's listener, copies what they send and
  * get back, hands both to the store, and closes the connections of the attached clients on demand.
- * The thread of a call only hands over; the work is done on the background lane.
+ * The thread of a call only hands over; the work is done on the background queue.
  */
 internal class Recorder(
     private val config: () -> HttpStopwatchConfig,
     private val store: CallStore,
-    private val lane: Lane,
+    private val queue: WorkQueue,
     private val networkName: () -> String?,
-    private val log: (tag: String, line: String) -> Unit,
-    /** Told about each stored call, on the lane, with the method it was sent with. */
-    private val onRecorded: (call: ApiCallTiming, method: String) -> Unit = { _, _ -> },
+    private val log: (tag: String, call: CallTiming) -> Unit,
+    /** Told about each stored call, on the queue, with the method it was sent with. */
+    private val onRecorded: (call: CallTiming, method: String) -> Unit = { _, _ -> },
 ) {
     private val tokenRefreshes = TokenRefreshes()
 
@@ -39,7 +38,7 @@ internal class Recorder(
     private val clients = mutableListOf<WeakReference<OkHttpClient>>()
 
     /**
-     * Clients made for `install(builder)`. The app never holds these: it builds its own client from
+     * Clients made for `addTo(builder)`. The app never holds these: it builds its own client from
      * the builder, with the same pool and dispatcher. So they are held here, the last few of them.
      */
     private val installed = ArrayDeque<OkHttpClient>()
@@ -55,11 +54,11 @@ internal class Recorder(
         call: Call,
         delegate: EventListener,
     ): EventListener {
-        val refresh = config().tokenRefresh
+        val refresh = config().tokenRefreshRequests
         val isTokenRefresh = refresh != null && runCatching { refresh.matches(call.request()) }.getOrDefault(false)
         val listener = TimingListener(call, delegate, tokenRefreshes, isTokenRefresh, ::onFinished)
         synchronized(listeners) { listeners[call] = listener }
-        lane.post { onStarted(listener) }
+        queue.post { onStarted(listener) }
         return listener
     }
 
@@ -157,19 +156,19 @@ internal class Recorder(
         listener.bodyPlaceholder = BodyText(null, BodyNote.NOT_READ, type?.toString(), length)
         val capture =
             ResponseCapture(type, response.header("Content-Encoding"), settings.maxBodyBytes) { done ->
-                lane.post { onBodyRead(listener, done) }
+                queue.post { onBodyRead(listener, done) }
             }
         return response.newBuilder().body(TeeResponseBody(body, capture)).build()
     }
 
     private fun attachedClients(): List<OkHttpClient> = synchronized(clients) { clients.mapNotNull { it.get() } }
 
-    /** On the call's own thread: only hands over. A full lane drops the timing instead of waiting. */
+    /** On the call's own thread: only hands over. A full queue drops the timing instead of waiting. */
     private fun onFinished(listener: TimingListener) {
-        lane.post { record(listener) }
+        queue.post { record(listener) }
     }
 
-    /** Names the call and decides whether it is kept. Once per call, whichever lane task comes first. */
+    /** Names the call and decides whether it is kept. Once per call, whichever queue task comes first. */
     private fun prepare(listener: TimingListener): Boolean {
         if (listener.api == null) {
             val settings = config()
@@ -202,7 +201,7 @@ internal class Recorder(
         val exchange = runCatching { exchangeOf(listener, settings) }.getOrNull()
         listener.forgetSentRequest()
         listener.isRecorded = true
-        settings.logTag?.let { log(it, timing.toLogLine()) }
+        settings.logTag?.let { log(it, timing) }
         store.ended(timing, exchange)
         onRecorded(timing, exchange?.method ?: request.method)
     }
@@ -250,7 +249,7 @@ internal class Recorder(
         request: Request,
         settings: HttpStopwatchConfig,
     ): String {
-        val named = runCatching { settings.apiName?.nameOf(request) }.getOrNull()
+        val named = runCatching { settings.apiNamer?.nameOf(request) }.getOrNull()
         val graphQl = if (named == null && settings.graphQlOperationNames) runCatching { Bodies.graphQlName(request) }.getOrNull() else null
         return (named ?: graphQl ?: defaultApiNameOf(request)).take(MAX_API_LENGTH)
     }

@@ -1,6 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.TimingStep
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -11,7 +11,7 @@ import java.util.Locale
  * in milliseconds. A step that did not happen is an empty cell, not a zero, so averages stay right.
  * Made only when the tester shares it.
  */
-internal fun csvOf(calls: List<ApiCallTiming>): String {
+internal fun csvOf(calls: List<CallTiming>): String {
     val startFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     return buildString {
         appendRow(CSV_START_COLUMNS + TimingStep.entries.map { it.label + " (ms)" } + CSV_END_COLUMNS)
@@ -29,7 +29,7 @@ internal fun csvOf(calls: List<ApiCallTiming>): String {
                     listOf(
                         if (call.steps.isNewConnection) "new" else if (call.steps.isAnsweredByServer) "reused" else "",
                         call.responseBytes?.toString().orEmpty(),
-                        call.serverSays?.contentEncoding.orEmpty(),
+                        call.serverInfo?.contentEncoding.orEmpty(),
                         call.network.orEmpty(),
                         yesOrNo(call.hadTokenRefresh),
                         yesOrNo(call.isCounted),

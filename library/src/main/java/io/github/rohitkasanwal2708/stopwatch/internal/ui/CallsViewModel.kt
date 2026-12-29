@@ -2,7 +2,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.report.csvOf
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.isFailed
 import kotlinx.coroutines.channels.Channel
@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class ApiTimingsViewModel(
-    private val repository: ProfilerRepository,
+internal class CallsViewModel(
+    private val repository: StopwatchRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ApiTimingsUiState().showing(filter = null))
-    val uiState: StateFlow<ApiTimingsUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(CallsUiState().showing(filter = null))
+    val uiState: StateFlow<CallsUiState> = _uiState.asStateFlow()
 
-    private val _effects = Channel<ApiTimingsUiEffect>(Channel.BUFFERED)
+    private val _effects = Channel<CallsUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     /** How many calls an export holds: all that are kept, whatever the list is filtered to. */
@@ -35,44 +35,44 @@ internal class ApiTimingsViewModel(
         }
     }
 
-    fun onEvent(event: ApiTimingsUiEvent) {
+    fun onEvent(event: CallsUiEvent) {
         when (event) {
-            is ApiTimingsUiEvent.CallTapped -> _effects.trySend(ApiTimingsUiEffect.OpenDetails(event.callId))
-            ApiTimingsUiEvent.ClearTapped -> repository.clear()
-            is ApiTimingsUiEvent.SearchChanged -> _uiState.update { it.showing(it.filter, query = event.text) }
-            ApiTimingsUiEvent.FilterTapped -> _uiState.update { it.copy(isFilterOpen = true) }
-            is ApiTimingsUiEvent.FilterPicked -> _uiState.update { it.showing(event.api).copy(isFilterOpen = false) }
-            ApiTimingsUiEvent.SortTapped ->
+            is CallsUiEvent.CallTapped -> _effects.trySend(CallsUiEffect.OpenDetails(event.callId))
+            CallsUiEvent.ClearTapped -> repository.clear()
+            is CallsUiEvent.SearchChanged -> _uiState.update { it.showing(it.filter, query = event.text) }
+            CallsUiEvent.FilterTapped -> _uiState.update { it.copy(isFilterOpen = true) }
+            is CallsUiEvent.FilterPicked -> _uiState.update { it.showing(event.api).copy(isFilterOpen = false) }
+            CallsUiEvent.SortTapped ->
                 _uiState.update { it.showing(it.filter, sort = if (it.sort == CallSort.NEWEST) CallSort.SLOWEST else CallSort.NEWEST) }
-            is ApiTimingsUiEvent.QuickFilterTapped ->
+            is CallsUiEvent.QuickFilterTapped ->
                 _uiState.update { it.showing(it.filter, quick = event.filter.takeIf { tapped -> tapped != it.quick }) }
-            ApiTimingsUiEvent.ShareTapped -> _uiState.update { it.copy(isExportOpen = true) }
-            ApiTimingsUiEvent.ExportHarTapped -> {
+            CallsUiEvent.ShareTapped -> _uiState.update { it.copy(isExportOpen = true) }
+            CallsUiEvent.ExportHarTapped -> {
                 // The sheet closes at once; the file is read from the store in the background.
                 _uiState.update { it.copy(isExportOpen = false) }
                 viewModelScope.launch { share(SharedFile.har(repository.harOf(repository.calls.value))) }
             }
-            ApiTimingsUiEvent.ExportCsvTapped -> share(SharedFile.csv(csvOf(repository.calls.value)))
-            ApiTimingsUiEvent.CloseConnectionTapped ->
+            CallsUiEvent.ExportCsvTapped -> share(SharedFile.csv(csvOf(repository.calls.value)))
+            CallsUiEvent.CloseConnectionTapped ->
                 _uiState.update { it.copy(repeatableApis = repository.repeatableApis()) }
-            is ApiTimingsUiEvent.RepeatTapped -> closeAndCall(event.api.api)
-            ApiTimingsUiEvent.OnlyCloseTapped -> closeAndCall(api = null)
-            ApiTimingsUiEvent.SheetDismissed ->
+            is CallsUiEvent.RepeatTapped -> closeAndCall(event.api.api)
+            CallsUiEvent.OnlyCloseTapped -> closeAndCall(api = null)
+            CallsUiEvent.SheetDismissed ->
                 _uiState.update { it.copy(repeatableApis = null, isFilterOpen = false, isExportOpen = false) }
         }
     }
 
     private fun share(file: SharedFile) {
         _uiState.update { it.copy(isExportOpen = false) }
-        _effects.trySend(ApiTimingsUiEffect.ShareFile(file))
+        _effects.trySend(CallsUiEffect.ShareFile(file))
     }
 
-    private fun ApiTimingsUiState.showing(
+    private fun CallsUiState.showing(
         filter: String?,
         sort: CallSort = this.sort,
         quick: QuickFilter? = this.quick,
         query: String = this.query,
-    ): ApiTimingsUiState {
+    ): CallsUiState {
         val all = repository.calls.value
         val apis = all.map { it.api }.distinct().sorted()
         // Gone from the list, as after "Clear list": show everything rather than nothing.
@@ -120,8 +120,8 @@ internal class ApiTimingsViewModel(
         viewModelScope.launch {
             val isClosed = repository.closeConnections()
             when {
-                !isClosed -> _effects.send(ApiTimingsUiEffect.ShowConnectionStillOpen)
-                api == null -> _effects.send(ApiTimingsUiEffect.ShowConnectionClosed)
+                !isClosed -> _effects.send(CallsUiEffect.ShowConnectionStillOpen)
+                api == null -> _effects.send(CallsUiEffect.ShowConnectionClosed)
             }
             // The answer needs no message: the call lands on top of the list.
             if (api != null) repository.repeat(api)

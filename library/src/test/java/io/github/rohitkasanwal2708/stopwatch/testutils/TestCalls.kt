@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.testutils
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
@@ -13,8 +13,8 @@ internal fun apiCall(
     httpStatus: Int? = 200,
     error: String? = null,
     hadTokenRefresh: Boolean = false,
-    steps: ApiTimingSteps = apiSteps(),
-) = ApiCallTiming(
+    steps: StepTimes = apiSteps(),
+) = CallTiming(
     id = id,
     startedAtMillis = id,
     api = api,
@@ -49,7 +49,7 @@ internal fun apiSteps(
     tls: Double? = null,
     wait: Double? = 400.0,
     total: Double = 420.0,
-) = ApiTimingSteps(
+) = StepTimes(
     dns = dns,
     connect = connect,
     tls = tls,

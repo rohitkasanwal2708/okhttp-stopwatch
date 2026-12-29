@@ -1,17 +1,19 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
+import io.github.rohitkasanwal2708.stopwatch.internal.RecorderRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.report.toLogLine
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.report.curlOf
 import io.github.rohitkasanwal2708.stopwatch.internal.report.outcomeNote
 import io.github.rohitkasanwal2708.stopwatch.internal.report.responsePath
 import io.github.rohitkasanwal2708.stopwatch.internal.report.sizeText
 import io.github.rohitkasanwal2708.stopwatch.internal.report.toLines
-import io.github.rohitkasanwal2708.stopwatch.testutils.DirectLane
+import io.github.rohitkasanwal2708.stopwatch.testutils.DirectQueue
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +49,7 @@ class RecorderTest {
     val server = MockWebServer()
 
     private var config = HttpStopwatchConfig.Builder().build()
-    private val lane = DirectLane()
+    private val queue = DirectQueue()
     private val store = MemoryCallStore { config }
     private val logs = mutableListOf<String>()
     private var network: String? = null
@@ -56,12 +58,12 @@ class RecorderTest {
         Recorder(
             config = { config },
             store = store,
-            lane = lane,
+            queue = queue,
             networkName = { network },
-            log = { tag, line -> logs += "$tag: $line" },
+            log = { tag, call -> logs += "$tag: " + call.toLogLine() },
             onRecorded = { call, method -> heard += "$method ${call.httpStatus} ${call.api}" },
         )
-    private val repository = RecorderRepository(recorder, store, lane, io = Dispatchers.Unconfined) { config }
+    private val repository = RecorderRepository(recorder, store, queue, io = Dispatchers.Unconfined) { config }
     private var freshLookups = 0
     private val dns =
         FreshDns(
@@ -119,7 +121,7 @@ class RecorderTest {
 
     @Test
     fun `only the listener, without attach, times calls but cannot reach the connections`() {
-        val other = Recorder(config = { config }, store = store, lane = lane, networkName = { null }, log = { _, _ -> })
+        val other = Recorder(config = { config }, store = store, queue = queue, networkName = { null }, log = { _, _ -> })
         val factory = StopwatchEventListenerFactory(delegate = null, isEnabled = { true }, recorder = { other })
         val plain = OkHttpClient.Builder().eventListenerFactory(factory).build()
         server.enqueue(MockResponse().setBody("{}"))
@@ -508,9 +510,9 @@ class RecorderTest {
         val call = calls().single()
         assertThat(call.responseBytes).isEqualTo(packedSize)
         assertThat(packedSize).isLessThan(json.length.toLong() / 4)
-        assertThat(call.serverSays?.contentEncoding).isEqualTo("gzip")
+        assertThat(call.serverInfo?.contentEncoding).isEqualTo("gzip")
         assertThat(call.sizeText()).endsWith(", gzip")
-        assertThat(call.serverSays?.timing?.map { it.name to it.millis }).containsExactly("cfOrigin" to 41.5, "cfEdge" to 3.0).inOrder()
+        assertThat(call.serverInfo?.timing?.map { it.name to it.millis }).containsExactly("cfOrigin" to 41.5, "cfEdge" to 3.0).inOrder()
         assertThat(call.responsePath()).isEqualTo("cloudflare  ·  cache DYNAMIC")
         assertThat(logs.single()).contains(" B, gzip")
     }
@@ -518,7 +520,7 @@ class RecorderTest {
     @Test
     fun `an answer with none of those headers is not compressed and has no path`() {
         get("v1/wallet")
-        assertThat(calls().single().serverSays).isEqualTo(ServerSays())
+        assertThat(calls().single().serverInfo).isEqualTo(ServerInfo())
         assertThat(calls().single().sizeText()).isEqualTo("2 B, not compressed")
     }
 
@@ -540,7 +542,7 @@ class RecorderTest {
 
     @Test
     fun `a call during the app's token refresh is not counted`() {
-        config = HttpStopwatchConfig.Builder().tokenRefresh { it.url.encodedPath.endsWith("/auth/refresh") }.build()
+        config = HttpStopwatchConfig.Builder().tokenRefreshRequests { it.url.encodedPath.endsWith("/auth/refresh") }.build()
         val authClient = recorder.attach(OkHttpClient())
         server.enqueue(MockResponse().setBody("{}"))
         server.enqueue(MockResponse().setBody("{}"))
@@ -580,10 +582,10 @@ class RecorderTest {
 
     @Test
     fun `an app can name its apis, and a naming that fails falls back to the default`() {
-        config = HttpStopwatchConfig.Builder().apiName { "${it.method} ${it.url.encodedPath.removePrefix("/api/")}" }.build()
+        config = HttpStopwatchConfig.Builder().apiNamer { "${it.method} ${it.url.encodedPath.removePrefix("/api/")}" }.build()
         get("v1/wallet")
         assertThat(calls().first().api).isEqualTo("GET v1/wallet")
-        config = HttpStopwatchConfig.Builder().apiName { error("boom") }.safeToRepeat { error("boom") }.build()
+        config = HttpStopwatchConfig.Builder().apiNamer { error("boom") }.safeToRepeat { error("boom") }.build()
         get("v1/wallet")
         assertThat(calls().first().api).isEqualTo("GET /api/v1/wallet")
         assertThat(calls().first().httpStatus).isEqualTo(200)
@@ -647,7 +649,7 @@ class RecorderTest {
 
     @Test
     fun `a client built from an installed builder can have its connections closed although nobody attached it`() {
-        val other = Recorder(config = { config }, store = store, lane = lane, networkName = { null }, log = { _, _ -> })
+        val other = Recorder(config = { config }, store = store, queue = queue, networkName = { null }, log = { _, _ -> })
         val built = other.attach(OkHttpClient.Builder().build(), keep = true).newBuilder().build()
         System.gc()
         server.enqueue(MockResponse().setBody("{}"))
@@ -712,5 +714,5 @@ class RecorderTest {
 
     private fun request(path: String): Request = Request.Builder().url(server.url("/api/$path")).build()
 
-    private fun calls(): List<ApiCallTiming> = store.calls.value
+    private fun calls(): List<CallTiming> = store.calls.value
 }

@@ -14,10 +14,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.report.formatStartTime
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerColors
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerType
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchColors
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchType
 
 /** The white card of the number tables. */
 @Composable
@@ -30,14 +30,14 @@ internal fun TimingCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CARD_RADIUS))
-            .background(ProfilerColors.surface)
+            .background(StopwatchColors.surface)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = title,
-            style = ProfilerType.bodySmallSemiBold,
-            color = ProfilerColors.textPrimary,
+            style = StopwatchType.bodySmallSemiBold,
+            color = StopwatchColors.textPrimary,
             modifier = Modifier.padding(bottom = 2.dp),
         )
         content()
@@ -48,16 +48,16 @@ internal fun TimingCard(
 internal fun TimingNote(text: String) =
     Text(
         text = text,
-        style = ProfilerType.labelSmallMedium,
-        color = ProfilerColors.textSecondary,
+        style = StopwatchType.labelSmallMedium,
+        color = StopwatchColors.textSecondary,
     )
 
-internal val ApiCallTiming.isFailed: Boolean
+internal val CallTiming.isFailed: Boolean
     get() = httpStatus == null || httpStatus >= FIRST_ERROR_STATUS || error != null
 
 /** Status, start time and what was special about the call, on one line. */
 @Composable
-internal fun apiCallNotes(call: ApiCallTiming): String =
+internal fun apiCallNotes(call: CallTiming): String =
     listOfNotNull(
         call.httpStatus?.toString() ?: stringResource(R.string.httpstopwatch_list_no_answer),
         call.error,

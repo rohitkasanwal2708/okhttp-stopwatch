@@ -8,7 +8,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
  * above it. That is also how "was at the top" is recognised: the row at the top of the screen is
  * still the one that was first in the list before the change.
  */
-internal class NewCalls {
+internal class NewCallTracker {
     private var seen: Set<Long> = emptySet()
     private var top: Long? = null
     private var list: Any? = null

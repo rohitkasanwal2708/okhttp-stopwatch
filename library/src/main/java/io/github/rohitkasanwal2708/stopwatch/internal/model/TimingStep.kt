@@ -5,7 +5,7 @@ internal enum class TimingStep(
     val label: String,
     /** How far the step is indented under the one it is part of. */
     val depth: Int,
-    val millis: (ApiTimingSteps) -> Double?,
+    val millis: (StepTimes) -> Double?,
 ) {
     TOTAL("Total time", 0, { it.total }),
     CONNECTION("Connection time", 1, { it.connection }),
@@ -30,7 +30,7 @@ internal data class StepStats(
     val max: Double?,
 )
 
-internal data class ApiTimingSummary(
+internal data class ApiSummary(
     /** Calls the numbers are made of: failed calls and calls with a token refresh are left out. */
     val countedCalls: Int,
     val newConnections: Int,

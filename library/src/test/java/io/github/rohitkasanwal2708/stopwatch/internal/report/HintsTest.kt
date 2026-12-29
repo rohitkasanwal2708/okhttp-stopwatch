@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
 import com.google.common.truth.Truth.assertThat
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiCall
 import io.github.rohitkasanwal2708.stopwatch.testutils.apiSteps
 import org.junit.Test
@@ -11,7 +11,7 @@ class HintsTest {
     fun `ordinary calls give no hint`() {
         val calls = (1L..5L).map { apiCall(id = it * 10_000, api = "GET /v1/api$it") }
         assertThat(calls.hints()).isEmpty()
-        assertThat(emptyList<io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming>().hints()).isEmpty()
+        assertThat(emptyList<io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming>().hints()).isEmpty()
     }
 
     @Test
@@ -38,7 +38,7 @@ class HintsTest {
         val fresh = apiSteps(dns = 150.0, connect = 40.0, tls = 60.0, total = 700.0)
         val calls =
             (1L..4L).map { apiCall(id = it * 10_000, api = "GET /v1/api$it", steps = fresh).copy(responseBytes = 50_000) } +
-                apiCall(id = 90_000, api = "GET /v1/packed").copy(responseBytes = 50_000, serverSays = ServerSays(contentEncoding = "gzip"))
+                apiCall(id = 90_000, api = "GET /v1/packed").copy(responseBytes = 50_000, serverInfo = ServerInfo(contentEncoding = "gzip"))
         val titles = calls.hints().map { it.title }
         assertThat(titles).containsAtLeast("New connection most of the time: host", "Slow DNS", "Not compressed: GET /v1/api1")
         assertThat(titles).doesNotContain("Not compressed: GET /v1/packed")

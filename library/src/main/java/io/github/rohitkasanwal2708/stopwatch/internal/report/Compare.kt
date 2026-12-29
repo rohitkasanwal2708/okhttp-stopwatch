@@ -1,19 +1,8 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-
-/** The median total time of one API's counted calls. */
-internal data class ApiMedian(
-    val api: String,
-    val median: Double,
-    val calls: Int,
-)
-
-/** The medians as they were when the tester tapped "Set baseline". */
-internal data class Baseline(
-    val savedAtMillis: Long,
-    val apis: List<ApiMedian>,
-)
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiMedian
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 
 /** One API before and after. A side is null when the API was not called then. */
 internal data class ApiChange(
@@ -43,7 +32,7 @@ internal data class Comparison(
  * One median per API, over the calls that count: answered with a 2xx and not held up by a token
  * refresh. Ordered by name, so two saves of the same calls are the same file.
  */
-internal fun List<ApiCallTiming>.mediansByApi(): List<ApiMedian> =
+internal fun List<CallTiming>.mediansByApi(): List<ApiMedian> =
     filter { it.isCounted }
         .groupBy { it.api }
         .map { (api, calls) ->
@@ -53,7 +42,7 @@ internal fun List<ApiCallTiming>.mediansByApi(): List<ApiMedian> =
         .sortedBy { it.api }
 
 /** The calls that started after the baseline was set, against the baseline. */
-internal fun List<ApiCallTiming>.compareWith(baseline: Baseline): Comparison {
+internal fun List<CallTiming>.compareWith(baseline: Baseline): Comparison {
     val after = filter { it.startedAtMillis > baseline.savedAtMillis }.mediansByApi().associateBy { it.api }
     val before = baseline.apis.associateBy { it.api }
     val changes =

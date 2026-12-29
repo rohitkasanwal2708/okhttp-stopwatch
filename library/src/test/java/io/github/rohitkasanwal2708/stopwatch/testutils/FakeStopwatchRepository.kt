@@ -1,15 +1,17 @@
 package io.github.rohitkasanwal2708.stopwatch.testutils
 
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Mark
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
-internal class FakeProfilerRepository : ProfilerRepository {
-    override val calls = MutableStateFlow<List<ApiCallTiming>>(emptyList())
+internal class FakeStopwatchRepository : StopwatchRepository {
+    override val calls = MutableStateFlow<List<CallTiming>>(emptyList())
     override val running = MutableStateFlow<List<RunningCall>>(emptyList())
     override var canCloseConnections = true
     override var slowCallMillis = 1_000L
@@ -25,6 +27,22 @@ internal class FakeProfilerRepository : ProfilerRepository {
 
     override fun clear() {
         calls.value = emptyList()
+    }
+
+    var marks = emptyList<Mark>()
+    var baseline: Baseline? = null
+
+    override fun marks(): List<Mark> = marks
+
+    override suspend fun baseline(): Baseline? = baseline
+
+    override suspend fun saveBaseline(baseline: Baseline): Boolean {
+        this.baseline = baseline
+        return true
+    }
+
+    override suspend fun clearBaseline() {
+        baseline = null
     }
 
     override fun repeatableApis(): List<RepeatableApi> = apis
@@ -47,7 +65,7 @@ internal class FakeProfilerRepository : ProfilerRepository {
         actions += "kept " + exchange.url
     }
 
-    override suspend fun harOf(calls: List<ApiCallTiming>): String = "har of " + calls.map { it.id }
+    override suspend fun harOf(calls: List<CallTiming>): String = "har of " + calls.map { it.id }
 
     override suspend fun closeConnections(): Boolean {
         actions += "close"
@@ -56,7 +74,7 @@ internal class FakeProfilerRepository : ProfilerRepository {
     }
 
     /** When set, a repeated call puts it on top of the list. */
-    var answer: ApiCallTiming? = null
+    var answer: CallTiming? = null
 
     /** When set, a repeated call waits for it. */
     var repeatGate: CompletableDeferred<Unit>? = null

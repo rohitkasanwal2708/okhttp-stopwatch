@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.ui
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSummary
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiSummary
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTotalStats
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.report.TimingLine
@@ -19,18 +19,18 @@ internal enum class TimingView {
     NUMBERS,
 }
 
-internal data class ApiTimingDetailsUiState(
+internal data class CallDetailsUiState(
     val tab: DetailsTab = DetailsTab.TIMING,
     val view: TimingView = TimingView.GRAPH,
-    val call: ApiCallTiming? = null,
+    val call: CallTiming? = null,
     val lines: List<TimingLine> = emptyList(),
     /** Over the saved calls of this API. */
-    val summary: ApiTimingSummary? = null,
+    val summary: ApiSummary? = null,
     /** Over every saved call. */
-    val allApisSummary: ApiTimingSummary? = null,
+    val allApisSummary: ApiSummary? = null,
     val totalsByApi: List<ApiTotalStats> = emptyList(),
     /** This call and those that ran while it did, by start; empty when it ran alone. */
-    val runningTogether: List<ApiCallTiming> = emptyList(),
+    val runningTogether: List<CallTiming> = emptyList(),
     /** The API is safe to send again and the app has called it since it started. */
     val canRepeat: Boolean = false,
     val isCallingAgain: Boolean = false,
@@ -53,36 +53,36 @@ internal data class ShareOptions(
     val changesData: Boolean,
 )
 
-internal sealed interface ApiTimingDetailsUiEvent {
-    data class ScreenOpened(val callId: Long) : ApiTimingDetailsUiEvent
+internal sealed interface CallDetailsUiEvent {
+    data class ScreenOpened(val callId: Long) : CallDetailsUiEvent
 
     /** Back to the list: repeated calls that are still running stop. */
-    data object ScreenClosed : ApiTimingDetailsUiEvent
+    data object ScreenClosed : CallDetailsUiEvent
 
-    data class TabSelected(val tab: DetailsTab) : ApiTimingDetailsUiEvent
+    data class TabSelected(val tab: DetailsTab) : CallDetailsUiEvent
 
-    data class ViewSelected(val view: TimingView) : ApiTimingDetailsUiEvent
+    data class ViewSelected(val view: TimingView) : CallDetailsUiEvent
 
-    data object CallAgainTapped : ApiTimingDetailsUiEvent
+    data object CallAgainTapped : CallDetailsUiEvent
 
-    data object CallMoreTapped : ApiTimingDetailsUiEvent
+    data object CallMoreTapped : CallDetailsUiEvent
 
-    data object ShareTapped : ApiTimingDetailsUiEvent
+    data object ShareTapped : CallDetailsUiEvent
 
-    data object CopyCurlTapped : ApiTimingDetailsUiEvent
+    data object CopyCurlTapped : CallDetailsUiEvent
 
-    data object ShareTextTapped : ApiTimingDetailsUiEvent
+    data object ShareTextTapped : CallDetailsUiEvent
 
-    data object ShareHarTapped : ApiTimingDetailsUiEvent
+    data object ShareHarTapped : CallDetailsUiEvent
 
-    data object SheetDismissed : ApiTimingDetailsUiEvent
+    data object SheetDismissed : CallDetailsUiEvent
 }
 
-internal sealed interface ApiTimingDetailsUiEffect {
+internal sealed interface CallDetailsUiEffect {
     /** May hold a login token, so it goes to the clipboard as sensitive. */
-    data class CopyCurl(val command: String) : ApiTimingDetailsUiEffect
+    data class CopyCurl(val command: String) : CallDetailsUiEffect
 
-    data class ShareText(val text: String) : ApiTimingDetailsUiEffect
+    data class ShareText(val text: String) : CallDetailsUiEffect
 
-    data class ShareFile(val file: SharedFile) : ApiTimingDetailsUiEffect
+    data class ShareFile(val file: SharedFile) : CallDetailsUiEffect
 }

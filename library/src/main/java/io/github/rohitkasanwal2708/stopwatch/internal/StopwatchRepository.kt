@@ -1,15 +1,17 @@
 package io.github.rohitkasanwal2708.stopwatch.internal
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Baseline
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Mark
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RepeatableApi
 import io.github.rohitkasanwal2708.stopwatch.internal.model.RunningCall
 import kotlinx.coroutines.flow.StateFlow
 
 /** The recorded API calls, and the things a tester can do with them. What the screens talk to. */
-internal interface ProfilerRepository {
+internal interface StopwatchRepository {
     /** The calls that have ended, newest first. Read from the store while someone collects it. */
-    val calls: StateFlow<List<ApiCallTiming>>
+    val calls: StateFlow<List<CallTiming>>
 
     /** The calls that have started and not ended yet. */
     val running: StateFlow<List<RunningCall>>
@@ -21,6 +23,17 @@ internal interface ProfilerRepository {
     val slowCallMillis: Long
 
     fun clear()
+
+    /** The moments the app named with `HttpStopwatch.mark`, oldest first. */
+    fun marks(): List<Mark>
+
+    /** The medians saved with "Set baseline". Null when none is saved. */
+    suspend fun baseline(): Baseline?
+
+    /** False when it could not be saved. */
+    suspend fun saveBaseline(baseline: Baseline): Boolean
+
+    suspend fun clearBaseline()
 
     /** The APIs called since the app started that are safe to send again, the last one first. */
     fun repeatableApis(): List<RepeatableApi>
@@ -44,7 +57,7 @@ internal interface ProfilerRepository {
     suspend fun exchangeOf(callId: Long): Exchange?
 
     /** [calls] as the text of a HAR file, with the kept headers and bodies; login headers hidden. */
-    suspend fun harOf(calls: List<ApiCallTiming>): String
+    suspend fun harOf(calls: List<CallTiming>): String
 
     /** Sends [api] again as the app last sent it. The answer is read and dropped; only its timing is kept. */
     suspend fun repeat(api: String)

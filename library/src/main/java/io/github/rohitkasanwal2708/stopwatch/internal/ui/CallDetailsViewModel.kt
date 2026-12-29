@@ -2,7 +2,7 @@ package io.github.rohitkasanwal2708.stopwatch.internal.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.report.curlOf
 import io.github.rohitkasanwal2708.stopwatch.internal.report.runningWith
@@ -23,32 +23,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-internal class ApiTimingDetailsViewModel(
-    private val repository: ProfilerRepository,
+internal class CallDetailsViewModel(
+    private val repository: StopwatchRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ApiTimingDetailsUiState())
-    val uiState: StateFlow<ApiTimingDetailsUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(CallDetailsUiState())
+    val uiState: StateFlow<CallDetailsUiState> = _uiState.asStateFlow()
 
-    private val _effects = Channel<ApiTimingDetailsUiEffect>(Channel.BUFFERED)
+    private val _effects = Channel<CallDetailsUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
     private var observeJob: Job? = null
     private var repeatJob: Job? = null
     private var openedCallId: Long? = null
 
-    fun onEvent(event: ApiTimingDetailsUiEvent) {
+    fun onEvent(event: CallDetailsUiEvent) {
         when (event) {
-            is ApiTimingDetailsUiEvent.ScreenOpened -> onScreenOpened(event.callId)
-            ApiTimingDetailsUiEvent.ScreenClosed -> onScreenClosed()
-            is ApiTimingDetailsUiEvent.TabSelected -> _uiState.update { it.copy(tab = event.tab) }
-            is ApiTimingDetailsUiEvent.ViewSelected -> _uiState.update { it.copy(view = event.view) }
-            ApiTimingDetailsUiEvent.CallAgainTapped -> callAgain()
-            ApiTimingDetailsUiEvent.CallMoreTapped -> callMore()
-            ApiTimingDetailsUiEvent.ShareTapped -> openShareSheet()
-            ApiTimingDetailsUiEvent.CopyCurlTapped -> copyCurl()
-            ApiTimingDetailsUiEvent.ShareTextTapped -> shareText()
-            ApiTimingDetailsUiEvent.ShareHarTapped -> shareHar()
-            ApiTimingDetailsUiEvent.SheetDismissed -> _uiState.update { it.copy(shareOptions = null) }
+            is CallDetailsUiEvent.ScreenOpened -> onScreenOpened(event.callId)
+            CallDetailsUiEvent.ScreenClosed -> onScreenClosed()
+            is CallDetailsUiEvent.TabSelected -> _uiState.update { it.copy(tab = event.tab) }
+            is CallDetailsUiEvent.ViewSelected -> _uiState.update { it.copy(view = event.view) }
+            CallDetailsUiEvent.CallAgainTapped -> callAgain()
+            CallDetailsUiEvent.CallMoreTapped -> callMore()
+            CallDetailsUiEvent.ShareTapped -> openShareSheet()
+            CallDetailsUiEvent.CopyCurlTapped -> copyCurl()
+            CallDetailsUiEvent.ShareTextTapped -> shareText()
+            CallDetailsUiEvent.ShareHarTapped -> shareHar()
+            CallDetailsUiEvent.SheetDismissed -> _uiState.update { it.copy(shareOptions = null) }
         }
     }
 
@@ -63,7 +63,7 @@ internal class ApiTimingDetailsViewModel(
         repeatJob?.cancel()
         observeJob?.cancel()
         openedCallId = null
-        _uiState.value = ApiTimingDetailsUiState()
+        _uiState.value = CallDetailsUiState()
     }
 
     /** Sends the API once over the open connection, then shows the new call in place of the old one. */
@@ -118,7 +118,7 @@ internal class ApiTimingDetailsViewModel(
     private fun copyCurl() {
         val curl = _uiState.value.exchange?.let(::curlOf) ?: return
         _uiState.update { it.copy(shareOptions = null) }
-        _effects.trySend(ApiTimingDetailsUiEffect.CopyCurl(curl))
+        _effects.trySend(CallDetailsUiEffect.CopyCurl(curl))
     }
 
     private fun shareText() {
@@ -126,13 +126,13 @@ internal class ApiTimingDetailsViewModel(
         val call = state.call ?: return
         val summary = state.summary ?: return
         _uiState.update { it.copy(shareOptions = null) }
-        _effects.trySend(ApiTimingDetailsUiEffect.ShareText(shareTextOf(call, summary)))
+        _effects.trySend(CallDetailsUiEffect.ShareText(shareTextOf(call, summary)))
     }
 
     private fun shareHar() {
         val call = _uiState.value.call ?: return
         _uiState.update { it.copy(shareOptions = null) }
-        viewModelScope.launch { _effects.trySend(ApiTimingDetailsUiEffect.ShareFile(SharedFile.har(repository.harOf(listOf(call))))) }
+        viewModelScope.launch { _effects.trySend(CallDetailsUiEffect.ShareFile(SharedFile.har(repository.harOf(listOf(call))))) }
     }
 
     private fun observe(callId: Long) {

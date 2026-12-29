@@ -10,15 +10,15 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import io.github.rohitkasanwal2708.stopwatch.R
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The ways into the screen that are not the launcher icon: a long-press shortcut on the app's own
- * icon, and an optional notification. Both are set up on the background lane, after a call was
+ * icon, and an optional notification. Both are set up on the background queue, after a call was
  * stored, never when the app starts.
  */
-internal object Doors {
+internal object EntryPoints {
     private val shortcutAdded = AtomicBoolean()
 
     /** An app turns it off with `<bool name="httpstopwatch_show_shortcut">false</bool>`. */
@@ -30,7 +30,7 @@ internal object Doors {
                 ShortcutInfoCompat.Builder(context, SHORTCUT_ID)
                     .setShortLabel(context.getString(R.string.httpstopwatch_launcher_label))
                     .setIcon(IconCompat.createWithResource(context, R.drawable.httpstopwatch_launcher))
-                    .setIntent(Profiler.intent(context).setAction(Intent.ACTION_VIEW))
+                    .setIntent(StopwatchCore.intent(context).setAction(Intent.ACTION_VIEW))
                     .build()
             // add, not push: when the app's own shortcuts fill the list, ours is the one left out.
             ShortcutManagerCompat.addDynamicShortcuts(context, listOf(shortcut))
@@ -40,7 +40,7 @@ internal object Doors {
     /** Shows the latest call. Silently nothing when the app may not post notifications. */
     fun notify(
         context: Context,
-        call: ApiCallTiming,
+        call: CallTiming,
     ) {
         runCatching {
             val manager = NotificationManagerCompat.from(context)
@@ -51,7 +51,7 @@ internal object Doors {
                     .build(),
             )
             val open =
-                PendingIntent.getActivity(context, 0, Profiler.intent(context), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.getActivity(context, 0, StopwatchCore.intent(context), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val notification =
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.httpstopwatch_ic_notification)

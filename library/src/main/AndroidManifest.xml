@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
-        <!-- Gives the profiler the application context, so the app needs no init call. -->
+        <!-- Gives the stopwatch the application context, so the app needs no init call. -->
         <provider
             android:name="io.github.rohitkasanwal2708.stopwatch.internal.HttpStopwatchInitProvider"
             android:authorities="${applicationId}.httpstopwatch-init"

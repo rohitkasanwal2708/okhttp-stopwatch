@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
 import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import org.json.JSONArray
@@ -17,8 +17,8 @@ import java.util.Locale
  * file gets passed on. Made only when the tester shares it.
  */
 internal fun harOf(
-    calls: List<ApiCallTiming>,
-    exchangeOf: (ApiCallTiming) -> Exchange? = { null },
+    calls: List<CallTiming>,
+    exchangeOf: (CallTiming) -> Exchange? = { null },
 ): String {
     val entries = JSONArray()
     calls.sortedWith(compareBy({ it.startedAtMillis }, { it.id })).forEach { entries.put(it.toHarEntry(exchangeOf(it))) }
@@ -31,7 +31,7 @@ internal fun harOf(
     return JSONObject().put("log", log).toString()
 }
 
-private fun ApiCallTiming.toHarEntry(exchange: Exchange?): JSONObject {
+private fun CallTiming.toHarEntry(exchange: Exchange?): JSONObject {
     val timings = harTimings()
     val protocol = connection.substringBefore(',').trim().takeIf { it.isNotEmpty() && !it.startsWith("none") }.orEmpty()
     val entry =
@@ -84,11 +84,11 @@ private fun ApiCallTiming.toHarEntry(exchange: Exchange?): JSONObject {
 }
 
 /**
- * The profiler's steps in the format's seven slots. "blocked" is the app's code before the request
+ * The stopwatch's steps in the format's seven slots. "blocked" is the app's code before the request
  * left; the app's code after the answer has no slot and goes in `_appCodeAfterAnswer`. A failed
  * call has no time for the step it failed in, so what is left of its total goes there.
  */
-private fun ApiCallTiming.harTimings(): JSONObject {
+private fun CallTiming.harTimings(): JSONObject {
     var blocked = steps.beforeRequest
     var dns = steps.dns
     var connect = steps.connect?.let { it + (steps.tls ?: 0.0) }
@@ -117,9 +117,9 @@ private fun ApiCallTiming.harTimings(): JSONObject {
         .put("_appCodeAfterAnswer", steps.afterAnswer)
 }
 
-/** The few headers the profiler read from the answer, so an importer can show the encoding and the server's own timing. */
-private fun ApiCallTiming.answerHeaders(): List<Pair<String, String>> {
-    val says = serverSays ?: return emptyList()
+/** The few headers the stopwatch read from the answer, so an importer can show the encoding and the server's own timing. */
+private fun CallTiming.answerHeaders(): List<Pair<String, String>> {
+    val says = serverInfo ?: return emptyList()
     return listOfNotNull(
         says.contentEncoding?.let { "Content-Encoding" to it },
         says.server?.let { "Server" to it },
@@ -134,7 +134,7 @@ private fun ApiCallTiming.answerHeaders(): List<Pair<String, String>> {
     )
 }
 
-private fun ApiCallTiming.harComment(): String =
+private fun CallTiming.harComment(): String =
     listOfNotNull(
         api,
         "total " + formatMillis(steps.total),
@@ -144,7 +144,7 @@ private fun ApiCallTiming.harComment(): String =
     ).joinToString("  ·  ")
 
 /** "GET /v1/wallet" starts with its method. An app that names its APIs differently gets GET. */
-private fun ApiCallTiming.methodFromName(): String = api.substringBefore(' ').takeIf { it in METHODS } ?: "GET"
+private fun CallTiming.methodFromName(): String = api.substringBefore(' ').takeIf { it in METHODS } ?: "GET"
 
 private fun List<Pair<String, String>>.withoutLogins(): List<Pair<String, String>> =
     map { (name, value) -> name to if (name.lowercase(Locale.US) in HttpStopwatchConfig.LOGIN_HEADERS) HIDDEN_VALUE else value }

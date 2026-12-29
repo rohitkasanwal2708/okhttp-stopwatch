@@ -1,7 +1,7 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 import io.github.rohitkasanwal2708.stopwatch.internal.model.FailedStep
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Times every step of one OkHttp call. On the call's own thread it only reads the clock and passes
  * each event on to [delegate], the app's own listener; when the call ends it hands itself to
- * [onFinished], which builds the record on the background lane. When the call goes to the network
+ * [onFinished], which builds the record on the background queue. When the call goes to the network
  * twice (a 401 and its replay, a retry) the steps are the last trip's and the first one counts as
  * app code.
  */
@@ -38,7 +38,7 @@ internal class TimingListener(
     val startedAtMillis = System.currentTimeMillis()
     val id = startedAtMillis * IDS_PER_MILLI + sequence.incrementAndGet() % IDS_PER_MILLI
 
-    /** True once the call has ended. Set on the call's thread, read on the lane. */
+    /** True once the call has ended. Set on the call's thread, read on the queue. */
     @Volatile
     var isFinished = false
         private set
@@ -47,7 +47,7 @@ internal class TimingListener(
     @Volatile
     var bodyPlaceholder: BodyText? = null
 
-    // The four below are used on the background lane only.
+    // The four below are used on the background queue only.
     var api: String? = null
     var isIgnored = false
     var isRecorded = false
@@ -92,7 +92,7 @@ internal class TimingListener(
     private var isRevalidated = false
     private var errorMessage: String? = null
 
-    /** The answer's headers, kept by reference only; they are read on the background lane. */
+    /** The answer's headers, kept by reference only; they are read on the background queue. */
     var answerHeaders: Headers? = null
         private set
 
@@ -315,13 +315,13 @@ internal class TimingListener(
         delegate.cacheConditionalHit(call, cachedResponse)
     }
 
-    /** The finished call as a record. Runs on the background lane, after [onFinished]. */
+    /** The finished call as a record. Runs on the background queue, after [onFinished]. */
     fun toTiming(
         api: String,
         url: String,
         network: String?,
-    ): ApiCallTiming =
-        ApiCallTiming(
+    ): CallTiming =
+        CallTiming(
             id = id,
             startedAtMillis = startedAtMillis,
             api = api,
@@ -331,7 +331,7 @@ internal class TimingListener(
             connection = connectionInfo(),
             url = url,
             steps =
-            ApiTimingSteps(
+            StepTimes(
                 dns = dns,
                 connect = connect,
                 tls = tls,
@@ -355,7 +355,7 @@ internal class TimingListener(
                 failedIn = step.takeIf { error != null },
                 errorMessage = errorMessage?.takeIf { error != null }?.take(MAX_MESSAGE_LENGTH),
             ),
-            serverSays = answerHeaders?.let(::serverSaysOf),
+            serverInfo = answerHeaders?.let(::serverInfoOf),
         )
 
     /** Lets go of the request and its headers once the record is made. */

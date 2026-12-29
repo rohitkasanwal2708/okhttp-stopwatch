@@ -18,12 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.rohitkasanwal2708.stopwatch.internal.Profiler
-import io.github.rohitkasanwal2708.stopwatch.internal.ProfilerRepository
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchCore
+import io.github.rohitkasanwal2708.stopwatch.internal.StopwatchRepository
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.LocalSlowCallMillis
-import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.ProfilerTheme
+import io.github.rohitkasanwal2708.stopwatch.internal.ui.theme.StopwatchTheme
 
-/** The profiler's one window: its pages, and the details of the call that was tapped. */
+/** The stopwatch's one window: its pages, and the details of the call that was tapped. */
 internal class HttpStopwatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // The page is light or dark with the phone, and the system bars' icons follow it.
@@ -31,9 +31,11 @@ internal class HttpStopwatchActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         setContent {
-            ProfilerTheme {
-                CompositionLocalProvider(LocalSlowCallMillis provides Profiler.repository.slowCallMillis) {
-                    ProfilerScreens(onClose = ::finish)
+            StopwatchTheme {
+                // The one place the screens are handed what they read from.
+                val repository = StopwatchCore.repository
+                CompositionLocalProvider(LocalSlowCallMillis provides repository.slowCallMillis) {
+                    StopwatchScreens(repository = repository, onClose = ::finish)
                 }
             }
         }
@@ -41,54 +43,56 @@ internal class HttpStopwatchActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ProfilerScreens(onClose: () -> Unit) {
-    val factory = remember { ProfilerViewModelFactory(Profiler.repository) }
+private fun StopwatchScreens(
+    repository: StopwatchRepository,
+    onClose: () -> Unit,
+) {
+    val factory = remember(repository) { StopwatchViewModelFactory(repository) }
     var openCallId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Kept while the details are open, so Back returns to the page the call was opened from.
-    var tab by rememberSaveable { mutableStateOf(ProfilerTab.CALLS) }
+    var tab by rememberSaveable { mutableStateOf(StopwatchTab.CALLS) }
     val pages = rememberSaveableStateHolder()
     val callId = openCallId
     if (callId != null) {
-        val details: ApiTimingDetailsViewModel = viewModel(factory = factory)
+        val details: CallDetailsViewModel = viewModel(factory = factory)
         val close = {
-            details.onEvent(ApiTimingDetailsUiEvent.ScreenClosed)
+            details.onEvent(CallDetailsUiEvent.ScreenClosed)
             openCallId = null
         }
         BackHandler(onBack = close)
-        ApiTimingDetailsScreen(viewModel = details, callId = callId, onNavigateBack = close)
+        CallDetailsScreen(viewModel = details, callId = callId, onNavigateBack = close)
         return
     }
-    val tabs = @Composable { ProfilerTabs(selected = tab, onSelected = { tab = it }) }
+    val tabs = @Composable { StopwatchTabs(selected = tab, onSelected = { tab = it }) }
     // Each page keeps its place (how far the list is scrolled, which group the timeline shows)
     // while another page or a call's details is on screen.
     pages.SaveableStateProvider(tab.name) {
         when (tab) {
-            ProfilerTab.CALLS ->
-                ApiTimingsScreen(
+            StopwatchTab.CALLS ->
+                CallsScreen(
                     viewModel = viewModel(factory = factory),
                     onNavigateToDetails = { openCallId = it },
                     onNavigateBack = onClose,
                     tabs = tabs,
                 )
-            ProfilerTab.TIMELINE ->
+            StopwatchTab.TIMELINE ->
                 TimelineScreen(
-                    repository = Profiler.repository,
-                    marks = Profiler.marks::all,
+                    repository = repository,
                     tabs = tabs,
                     onOpenCall = { openCallId = it },
                     onNavigateBack = onClose,
                 )
-            ProfilerTab.INSIGHTS -> InsightsScreen(repository = Profiler.repository, tabs = tabs, onNavigateBack = onClose)
-            ProfilerTab.COMPARE -> CompareScreen(repository = Profiler.repository, store = Profiler.baseline, tabs = tabs, onNavigateBack = onClose)
+            StopwatchTab.INSIGHTS -> InsightsScreen(repository = repository, tabs = tabs, onNavigateBack = onClose)
+            StopwatchTab.COMPARE -> CompareScreen(repository = repository, tabs = tabs, onNavigateBack = onClose)
         }
     }
 }
 
-private class ProfilerViewModelFactory(private val repository: ProfilerRepository) : ViewModelProvider.Factory {
+private class StopwatchViewModelFactory(private val repository: StopwatchRepository) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         when (modelClass) {
-            ApiTimingsViewModel::class.java -> ApiTimingsViewModel(repository)
-            else -> ApiTimingDetailsViewModel(repository)
+            CallsViewModel::class.java -> CallsViewModel(repository)
+            else -> CallDetailsViewModel(repository)
         } as T
 }

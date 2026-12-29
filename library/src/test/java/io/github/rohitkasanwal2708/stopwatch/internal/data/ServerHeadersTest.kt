@@ -1,6 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerSays
+import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerInfo
 import io.github.rohitkasanwal2708.stopwatch.internal.model.ServerTimingPart
 import io.github.rohitkasanwal2708.stopwatch.internal.report.responsePath
 import io.github.rohitkasanwal2708.stopwatch.internal.report.serverTimingText
@@ -50,9 +50,9 @@ class ServerHeadersTest {
                 .add("Server-Timing", "origin;dur=88")
                 .add("Set-Cookie", "sid=secret")
                 .build()
-        assertThat(serverSaysOf(headers))
+        assertThat(serverInfoOf(headers))
             .isEqualTo(
-                ServerSays(
+                ServerInfo(
                     timing = listOf(ServerTimingPart("origin", 88.0)),
                     server = "cloudflare",
                     via = "1.1 varnish",
@@ -65,26 +65,26 @@ class ServerHeadersTest {
 
     @Test
     fun `x-cache is used when there is no cloudflare status, and nothing special gives empty values`() {
-        val says = serverSaysOf(Headers.headersOf("X-Cache", "Miss from cloudfront", "Age", "soon", "Content-Encoding", "identity", "Server", "  "))
-        assertThat(says).isEqualTo(ServerSays(cacheStatus = "Miss from cloudfront"))
-        assertThat(serverSaysOf(Headers.headersOf())).isEqualTo(ServerSays())
-        assertThat(serverSaysOf(Headers.headersOf("Server", "s".repeat(200))).server).hasLength(60)
+        val says = serverInfoOf(Headers.headersOf("X-Cache", "Miss from cloudfront", "Age", "soon", "Content-Encoding", "identity", "Server", "  "))
+        assertThat(says).isEqualTo(ServerInfo(cacheStatus = "Miss from cloudfront"))
+        assertThat(serverInfoOf(Headers.headersOf())).isEqualTo(ServerInfo())
+        assertThat(serverInfoOf(Headers.headersOf("Server", "s".repeat(200))).server).hasLength(60)
     }
 
     @Test
     fun `the response path is one line and missing without any of its headers`() {
-        val full = apiCall().copy(serverSays = ServerSays(server = "cloudflare", via = "1.1 varnish", cacheStatus = "HIT", ageSeconds = 34))
+        val full = apiCall().copy(serverInfo = ServerInfo(server = "cloudflare", via = "1.1 varnish", cacheStatus = "HIT", ageSeconds = 34))
         assertThat(full.responsePath()).isEqualTo("cloudflare  ·  via 1.1 varnish  ·  cache HIT  ·  age 34 s")
-        assertThat(apiCall().copy(serverSays = ServerSays(ageSeconds = 0)).responsePath()).isEqualTo("age 0 s")
-        assertThat(apiCall().copy(serverSays = ServerSays()).responsePath()).isNull()
+        assertThat(apiCall().copy(serverInfo = ServerInfo(ageSeconds = 0)).responsePath()).isEqualTo("age 0 s")
+        assertThat(apiCall().copy(serverInfo = ServerInfo()).responsePath()).isNull()
         assertThat(apiCall().responsePath()).isNull()
     }
 
     @Test
     fun `the size says how the body was packed`() {
         val sized = apiCall().copy(responseBytes = 614)
-        assertThat(sized.copy(serverSays = ServerSays(contentEncoding = "gzip")).sizeText()).isEqualTo("614 B, gzip")
-        assertThat(sized.copy(serverSays = ServerSays()).sizeText()).isEqualTo("614 B, not compressed")
+        assertThat(sized.copy(serverInfo = ServerInfo(contentEncoding = "gzip")).sizeText()).isEqualTo("614 B, gzip")
+        assertThat(sized.copy(serverInfo = ServerInfo()).sizeText()).isEqualTo("614 B, not compressed")
         // Saved before the headers were read: nothing is known about the packing.
         assertThat(sized.sizeText()).isEqualTo("614 B")
         assertThat(apiCall().sizeText()).isNull()
@@ -93,12 +93,12 @@ class ServerHeadersTest {
     @Test
     fun `the numbers show the server's own times under the wait, then the size and the path`() {
         val says =
-            ServerSays(
+            ServerInfo(
                 timing = listOf(ServerTimingPart("db", 53.2, "Database"), ServerTimingPart("cache", description = "HIT")),
                 server = "nginx",
                 contentEncoding = "gzip",
             )
-        val call = apiCall().copy(responseBytes = 2_048, serverSays = says)
+        val call = apiCall().copy(responseBytes = 2_048, serverInfo = says)
         assertThat(call.serverTimingText()).isEqualTo("Database 53.2 ms  ·  cache HIT")
         val lines = call.toLines()
         val wait = lines.indexOfFirst { it.label == "Wait for server" }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The pages of the profiler. Each page adds its own name here. -->
+    <!-- The pages of the stopwatch. Each page adds its own name here. -->
     <string name="httpstopwatch_tab_calls" translatable="false">Calls</string>
 </resources>

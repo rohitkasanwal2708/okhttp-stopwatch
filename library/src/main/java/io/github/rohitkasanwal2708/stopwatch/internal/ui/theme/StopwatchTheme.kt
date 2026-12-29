@@ -19,39 +19,39 @@ import androidx.compose.ui.unit.sp
  * theme. Light or dark with the phone.
  */
 @Composable
-internal fun ProfilerTheme(
+internal fun StopwatchTheme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     // Set before anything below reads a colour.
-    ProfilerColors.use(dark)
+    StopwatchColors.use(dark)
     val colors =
         if (dark) {
             darkColorScheme(
-                primary = ProfilerColors.primary,
-                onPrimary = ProfilerColors.surface,
-                background = ProfilerColors.page,
-                onBackground = ProfilerColors.textPrimary,
-                surface = ProfilerColors.surface,
-                onSurface = ProfilerColors.textPrimary,
-                error = ProfilerColors.error,
+                primary = StopwatchColors.primary,
+                onPrimary = StopwatchColors.surface,
+                background = StopwatchColors.page,
+                onBackground = StopwatchColors.textPrimary,
+                surface = StopwatchColors.surface,
+                onSurface = StopwatchColors.textPrimary,
+                error = StopwatchColors.error,
             )
         } else {
             lightColorScheme(
-                primary = ProfilerColors.primary,
-                onPrimary = ProfilerColors.surface,
-                background = ProfilerColors.page,
-                onBackground = ProfilerColors.textPrimary,
-                surface = ProfilerColors.surface,
-                onSurface = ProfilerColors.textPrimary,
-                error = ProfilerColors.error,
+                primary = StopwatchColors.primary,
+                onPrimary = StopwatchColors.surface,
+                background = StopwatchColors.page,
+                onBackground = StopwatchColors.textPrimary,
+                surface = StopwatchColors.surface,
+                onSurface = StopwatchColors.textPrimary,
+                error = StopwatchColors.error,
             )
         }
     MaterialTheme(colorScheme = colors, content = content)
 }
 
 /** The colours of the theme in use. Every screen reads them here, so a new theme is one more [Palette]. */
-internal object ProfilerColors {
+internal object StopwatchColors {
     private var palette by mutableStateOf(Light)
 
     fun use(dark: Boolean) {
@@ -183,7 +183,7 @@ private val Dark =
     )
 
 /** The system font in the few sizes these screens use. */
-internal object ProfilerType {
+internal object StopwatchType {
     val heading1SemiBold =
         TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 38.4.sp, letterSpacing = (-0.64).sp)
     val heading5Medium =

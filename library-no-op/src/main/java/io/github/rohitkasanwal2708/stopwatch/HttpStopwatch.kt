@@ -11,56 +11,56 @@ import okhttp3.OkHttpClient
  * anything. No call is timed, nothing is kept, there is no screen and no launcher icon.
  */
 @Suppress("UNUSED_PARAMETER")
-object HttpStopwatch {
+public object HttpStopwatch {
     /** Always false here. */
     @JvmStatic
-    val isAvailable: Boolean
+    public val isAvailable: Boolean
         get() = false
 
     /** Always false here. */
     @JvmStatic
-    val isEnabled: Boolean
+    public val isEnabled: Boolean
         get() = false
 
     /** Returns [builder] itself. */
     @JvmStatic
-    fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
+    public fun addTo(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
 
     /** Returns [client] itself. */
     @JvmStatic
-    fun attach(client: OkHttpClient): OkHttpClient = client
+    public fun attach(client: OkHttpClient): OkHttpClient = client
 
     /** The app's own [delegate] unchanged, or a listener that does nothing. */
     @JvmStatic
     @JvmOverloads
-    fun eventListenerFactory(delegate: EventListener.Factory? = null): EventListener.Factory = delegate ?: NoListener
+    public fun eventListenerFactory(delegate: EventListener.Factory? = null): EventListener.Factory = delegate ?: NoListener
 
     /** Passes every call on untouched. */
     @JvmStatic
-    fun interceptor(): Interceptor = Interceptor { chain -> chain.proceed(chain.request()) }
+    public fun interceptor(): Interceptor = Interceptor { chain -> chain.proceed(chain.request()) }
 
     @JvmStatic
-    fun configure(config: HttpStopwatchConfig) = Unit
+    public fun configure(config: HttpStopwatchConfig): Unit = Unit
 
     @JvmStatic
-    fun setEnabled(enabled: Boolean) = Unit
+    public fun setEnabled(enabled: Boolean): Unit = Unit
 
     @JvmStatic
-    fun mark(label: String) = Unit
+    public fun mark(label: String): Unit = Unit
 
     /** Always false: there is no screen to open. */
     @JvmStatic
-    fun open(context: Context): Boolean = false
+    public fun open(context: Context): Boolean = false
 
     /** Always null: there is no screen to open. */
     @JvmStatic
-    fun intent(context: Context): Intent? = null
+    public fun intent(context: Context): Intent? = null
 
     @JvmStatic
-    fun addListener(listener: HttpCallListener) = Unit
+    public fun addListener(listener: HttpCallListener): Unit = Unit
 
     @JvmStatic
-    fun removeListener(listener: HttpCallListener) = Unit
+    public fun removeListener(listener: HttpCallListener): Unit = Unit
 
     private object NoListener : EventListener.Factory {
         override fun create(call: okhttp3.Call): EventListener = EventListener.NONE

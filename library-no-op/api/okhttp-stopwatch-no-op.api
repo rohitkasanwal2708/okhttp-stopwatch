@@ -1,0 +1,112 @@
+public final class io/github/rohitkasanwal2708/stopwatch/HttpCall {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;JDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZZLjava/lang/Long;)V
+	public final fun getApi ()Ljava/lang/String;
+	public final fun getConnectMillis ()Ljava/lang/Double;
+	public final fun getConnectionReused ()Z
+	public final fun getDnsMillis ()Ljava/lang/Double;
+	public final fun getDownloadMillis ()Ljava/lang/Double;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getFromCache ()Z
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getResponseBytes ()Ljava/lang/Long;
+	public final fun getSendMillis ()Ljava/lang/Double;
+	public final fun getStartedAtMillis ()J
+	public final fun getStatus ()Ljava/lang/Integer;
+	public final fun getTlsMillis ()Ljava/lang/Double;
+	public final fun getTotalMillis ()D
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getWaitMillis ()Ljava/lang/Double;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/rohitkasanwal2708/stopwatch/HttpCallListener {
+	public abstract fun onCall (Lio/github/rohitkasanwal2708/stopwatch/HttpCall;)V
+}
+
+public final class io/github/rohitkasanwal2708/stopwatch/HttpStopwatch {
+	public static final field INSTANCE Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatch;
+	public static final fun addListener (Lio/github/rohitkasanwal2708/stopwatch/HttpCallListener;)V
+	public static final fun addTo (Lokhttp3/OkHttpClient$Builder;)Lokhttp3/OkHttpClient$Builder;
+	public static final fun attach (Lokhttp3/OkHttpClient;)Lokhttp3/OkHttpClient;
+	public static final fun configure (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig;)V
+	public static final fun eventListenerFactory ()Lokhttp3/EventListener$Factory;
+	public static final fun eventListenerFactory (Lokhttp3/EventListener$Factory;)Lokhttp3/EventListener$Factory;
+	public static synthetic fun eventListenerFactory$default (Lokhttp3/EventListener$Factory;ILjava/lang/Object;)Lokhttp3/EventListener$Factory;
+	public static final fun intent (Landroid/content/Context;)Landroid/content/Intent;
+	public static final fun interceptor ()Lokhttp3/Interceptor;
+	public static final fun isAvailable ()Z
+	public static final fun isEnabled ()Z
+	public static final fun mark (Ljava/lang/String;)V
+	public static final fun open (Landroid/content/Context;)Z
+	public static final fun removeListener (Lio/github/rohitkasanwal2708/stopwatch/HttpCallListener;)V
+	public static final fun setEnabled (Z)V
+}
+
+public final class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig {
+	public static final field Companion Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Companion;
+	public static final field DEFAULT_KEEP_FOR_MILLIS J
+	public static final field DEFAULT_LOG_TAG Ljava/lang/String;
+	public static final field DEFAULT_MAX_BODY_BYTES J
+	public static final field DEFAULT_MAX_CALLS I
+	public static final field DEFAULT_MAX_CALLS_PER_API I
+	public static final field DEFAULT_MAX_STORAGE_BYTES J
+	public static final field DEFAULT_SLOW_CALL_MILLIS J
+	public static final field LOGIN_HEADERS Ljava/util/Set;
+	public synthetic fun <init> (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getApiNamer ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$ApiNamer;
+	public final fun getCaptureBodies ()Z
+	public final fun getEnabled ()Z
+	public final fun getGraphQlOperationNames ()Z
+	public final fun getIgnore ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;
+	public final fun getKeepForMillis ()J
+	public final fun getLogTag ()Ljava/lang/String;
+	public final fun getMaxBodyBytes ()J
+	public final fun getMaxCalls ()I
+	public final fun getMaxCallsPerApi ()I
+	public final fun getMaxStorageBytes ()J
+	public final fun getRedactedHeaders ()Ljava/util/Set;
+	public final fun getRedactedJsonFields ()Ljava/util/Set;
+	public final fun getSafeToRepeat ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;
+	public final fun getShowNotification ()Z
+	public final fun getSlowCallMillis ()J
+	public final fun getTokenRefreshRequests ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;
+}
+
+public abstract interface class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$ApiNamer {
+	public abstract fun nameOf (Lokhttp3/Request;)Ljava/lang/String;
+}
+
+public final class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder {
+	public fun <init> ()V
+	public final fun apiNamer (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$ApiNamer;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun build ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig;
+	public final fun captureBodies (Z)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun enabled (Z)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun graphQlOperationNames (Z)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun ignore (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun keepFor (JLjava/util/concurrent/TimeUnit;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun logTag (Ljava/lang/String;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun maxBodyBytes (J)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun maxCalls (I)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun maxCallsPerApi (I)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun maxStorageBytes (J)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun redactHeaders ([Ljava/lang/String;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun redactJsonFields ([Ljava/lang/String;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun safeToRepeat (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun showNotification (Z)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun slowCallMillis (J)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun timingsOnly ()Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+	public final fun tokenRefreshRequests (Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher;)Lio/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Builder;
+}
+
+public final class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$Companion {
+}
+
+public abstract interface class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchConfig$RequestMatcher {
+	public abstract fun matches (Lokhttp3/Request;)Z
+}
+
+public final class io/github/rohitkasanwal2708/stopwatch/HttpStopwatchExtensionsKt {
+	public static final fun addHttpStopwatch (Lokhttp3/OkHttpClient$Builder;)Lokhttp3/OkHttpClient$Builder;
+}
+

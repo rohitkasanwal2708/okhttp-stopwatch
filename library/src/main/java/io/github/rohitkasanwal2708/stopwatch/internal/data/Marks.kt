@@ -1,10 +1,6 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.data
 
-/** A name the app gave to a moment with `HttpStopwatch.mark("Home opened")`. */
-internal data class Mark(
-    val atMillis: Long,
-    val label: String,
-)
+import io.github.rohitkasanwal2708.stopwatch.internal.model.Mark
 
 /** The last marks. In memory only, so they are gone when the app restarts. */
 internal class Marks(

@@ -8,8 +8,8 @@ import io.github.rohitkasanwal2708.stopwatch.HttpStopwatchConfig
 import io.github.rohitkasanwal2708.stopwatch.internal.data.db.CallRow
 import io.github.rohitkasanwal2708.stopwatch.internal.data.db.ExchangeRow
 import io.github.rohitkasanwal2708.stopwatch.internal.data.db.StopwatchDatabase
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiTimingSteps
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.StepTimes
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyNote
 import io.github.rohitkasanwal2708.stopwatch.internal.model.BodyText
 import io.github.rohitkasanwal2708.stopwatch.internal.model.Exchange
@@ -47,12 +47,12 @@ internal class RoomCallStore(
     private var writes = 0
 
     /** Parsed timings of the rows on screen, so a new call does not parse the old ones again. */
-    private var parsed = HashMap<Long, ApiCallTiming>()
+    private var parsed = HashMap<Long, CallTiming>()
 
-    override val calls: Flow<List<ApiCallTiming>>
+    override val calls: Flow<List<CallTiming>>
         get() =
             dao.ended().map { rows ->
-                val fresh = HashMap<Long, ApiCallTiming>(rows.size)
+                val fresh = HashMap<Long, CallTiming>(rows.size)
                 rows.mapNotNull { row -> (parsed[row.id] ?: row.toTiming())?.also { fresh[row.id] = it } }.also { parsed = fresh }
             }
 
@@ -64,7 +64,7 @@ internal class RoomCallStore(
     }
 
     override fun ended(
-        call: ApiCallTiming,
+        call: CallTiming,
         exchange: Exchange?,
     ) {
         val settings = config()
@@ -115,11 +115,11 @@ internal class RoomCallStore(
         }
     }
 
-    private fun CallRow.toTiming(): ApiCallTiming? =
+    private fun CallRow.toTiming(): CallTiming? =
         when {
             timing != null -> callFromJson(timing)
             state == CallRow.ABANDONED ->
-                ApiCallTiming(
+                CallTiming(
                     id = id,
                     startedAtMillis = startedAtMillis,
                     api = api,
@@ -128,7 +128,7 @@ internal class RoomCallStore(
                     hadTokenRefresh = false,
                     connection = "",
                     url = url,
-                    steps = ApiTimingSteps(beforeRequest = 0.0, afterAnswer = 0.0, total = 0.0),
+                    steps = StepTimes(beforeRequest = 0.0, afterAnswer = 0.0, total = 0.0),
                 )
             else -> null
         }

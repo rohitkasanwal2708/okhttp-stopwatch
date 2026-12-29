@@ -46,7 +46,7 @@ val client = OkHttpClient.Builder()
 ```
 
 That is all. There is nothing to add to `Application`, no permission and no manifest entry.
-Java: `HttpStopwatch.install(builder).build()`.
+Java: `HttpStopwatch.addTo(builder).build()`.
 
 Until the first release is on Maven Central, build it yourself:
 
@@ -64,7 +64,7 @@ Built and tested with OkHttp 4.12. minSdk 24.
 |---|---|---|
 | "HTTP Stopwatch" icon in the app list | on | `<bool name="httpstopwatch_show_launcher_icon">false</bool>` in your resources |
 | Long-press your app's icon, then "HTTP Stopwatch" | on | `<bool name="httpstopwatch_show_shortcut">false</bool>` |
-| Notification with the latest call | off | `.notification(true)` in the settings; your app needs the notification permission |
+| Notification with the latest call | off | `.showNotification(true)` in the settings; your app needs the notification permission |
 | From your own debug menu | | `HttpStopwatch.open(context)` |
 | From a settings row, a shortcut or a notification of your own | | `HttpStopwatch.intent(context)` |
 
@@ -98,13 +98,13 @@ HttpStopwatch.configure(
 | `ignore { request -> }` | none | requests that leave no trace at all |
 | `redactHeaders(vararg)` | none | header values stored as `<hidden>` |
 | `redactJsonFields(vararg)` | none | JSON values stored as `<hidden>`, in requests and answers |
-| `apiName { request -> }` | `METHOD /path` | how calls are grouped; by default ids in the path become `{id}` |
+| `apiNamer { request -> }` | `METHOD /path` | how calls are grouped; by default ids in the path become `{id}` |
 | `graphQlOperationNames(Boolean)` | `false` | names a GraphQL call after its `operationName` |
 | `slowCallMillis(Long)` | 1000 | from when a call is marked slow |
 | `safeToRepeat { request -> }` | GET and HEAD | which calls the screen may send again |
-| `tokenRefresh { request -> }` | none | your token-refresh call, so calls that waited for it are left out of the averages |
+| `tokenRefreshRequests { request -> }` | none | your token-refresh call, so calls that waited for it are left out of the averages |
 | `logTag(String?)` | `HttpStopwatch` | one logcat line per call; `null` for none |
-| `notification(Boolean)` | `false` | a notification with the latest call |
+| `showNotification(Boolean)` | `false` | a notification with the latest call |
 
 Nothing is hidden by default: a debugging tool that hides the token cannot give you a `curl`
 command that runs. If your debug builds talk to real accounts, use `redactHeaders` and
@@ -198,6 +198,23 @@ adds both and keeps an existing listener of yours working.
 The modules: `library/` (the real one), `library-no-op/` (for release builds), `sample/` (an app
 with a few buttons to try it). `library/src/apiCheck` is compiled by the tests of both libraries,
 so a public call that exists in only one of them breaks the build.
+
+Inside `library/`, everything an app may call is in the top package (`HttpStopwatch`,
+`HttpStopwatchConfig`, `HttpCall`). The rest is under `internal/` and can change at any time:
+
+| Package | What is in it |
+|---|---|
+| `internal/data` | capture and storage: the listener, the body copy, the recorder, the Room database |
+| `internal/model` | plain data types; imports nothing else |
+| `internal/report` | what is worked out from the calls: insights, hints, compare, cURL, HAR, CSV |
+| `internal/ui` | the Compose screens; they read through `StopwatchRepository` only |
+
+The public API of both libraries is written down in `library/api` and `library-no-op/api`, and
+the build fails when the code no longer matches. After a change you mean to make:
+
+```bash
+./gradlew apiDump
+```
 
 ## License
 

@@ -1,10 +1,10 @@
 package io.github.rohitkasanwal2708.stopwatch.internal.report
 
-import io.github.rohitkasanwal2708.stopwatch.internal.model.ApiCallTiming
+import io.github.rohitkasanwal2708.stopwatch.internal.model.CallTiming
 import io.github.rohitkasanwal2708.stopwatch.internal.model.CallOutcome
 
 /** What was special about how the call went, as lines for the numbers and the shared text. Empty for a plain call. */
-internal fun ApiCallTiming.outcomeLines(): List<TimingLine> {
+internal fun CallTiming.outcomeLines(): List<TimingLine> {
     val outcome = outcome ?: return emptyList()
     return buildList {
         outcome.failedIn?.let { add(TimingLine("Failed while", it.label)) }
@@ -16,7 +16,7 @@ internal fun ApiCallTiming.outcomeLines(): List<TimingLine> {
 }
 
 /** The same in one line, for under the headline of the call. Null for a plain call. */
-internal fun ApiCallTiming.outcomeNote(): String? {
+internal fun CallTiming.outcomeNote(): String? {
     val outcome = outcome ?: return null
     return listOfNotNull(
         outcome.failedIn?.let { step -> "Failed while " + step.label + (outcome.errorMessage?.let { ": $it" } ?: "") },

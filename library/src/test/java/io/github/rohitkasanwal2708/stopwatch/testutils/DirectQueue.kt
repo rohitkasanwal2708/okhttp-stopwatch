@@ -1,9 +1,9 @@
 package io.github.rohitkasanwal2708.stopwatch.testutils
 
-import io.github.rohitkasanwal2708.stopwatch.internal.data.Lane
+import io.github.rohitkasanwal2708.stopwatch.internal.data.WorkQueue
 
 /** Runs posted work at once on the calling thread, and delayed work only when the test says so. */
-internal class DirectLane : Lane {
+internal class DirectQueue : WorkQueue {
     private val delayed = mutableListOf<() -> Unit>()
 
     /** How many delayed tasks are waiting. */

@@ -8,8 +8,8 @@ import androidx.compose.ui.unit.dp
 import io.github.rohitkasanwal2708.stopwatch.R
 import io.github.rohitkasanwal2708.stopwatch.internal.ui.components.SegmentedControl
 
-/** The pages of the profiler, in the order of the switch under the title. */
-internal enum class ProfilerTab(
+/** The pages of the stopwatch, in the order of the switch under the title. */
+internal enum class StopwatchTab(
     /** A string resource. */
     val label: Int,
 ) {
@@ -21,14 +21,14 @@ internal enum class ProfilerTab(
 
 /** The switch between the pages. With a single page there is nothing to switch, so nothing is drawn. */
 @Composable
-internal fun ProfilerTabs(
-    selected: ProfilerTab,
-    onSelected: (ProfilerTab) -> Unit,
+internal fun StopwatchTabs(
+    selected: StopwatchTab,
+    onSelected: (StopwatchTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (ProfilerTab.entries.size < 2) return
+    if (StopwatchTab.entries.size < 2) return
     SegmentedControl(
-        options = ProfilerTab.entries,
+        options = StopwatchTab.entries,
         selected = selected,
         onSelected = onSelected,
         label = { stringResource(it.label) },
