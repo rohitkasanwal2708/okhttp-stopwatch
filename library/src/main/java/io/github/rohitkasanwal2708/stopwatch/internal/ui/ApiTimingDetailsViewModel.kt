@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class ApiTimingDetailsViewModel(
     private val repository: ProfilerRepository,
@@ -79,7 +80,7 @@ internal class ApiTimingDetailsViewModel(
                 if (kept != null) repository.repeat(kept) else repository.repeat(api)
                 // The call is recorded in the background, a moment after it ends.
                 val newCall =
-                    withTimeoutOrNull(RECORD_TIMEOUT_MS) {
+                    withTimeoutOrNull(RECORD_TIMEOUT_MS.milliseconds) {
                         repository.calls.mapNotNull { calls -> calls.find { it.api == api && it.id > newestId } }.first()
                     }
                 newCall?.let { observe(it.id) }
