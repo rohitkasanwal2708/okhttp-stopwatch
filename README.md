@@ -8,6 +8,10 @@ One line of code. Debug builds only: the release build gets a no-op with the sam
 
 > Version 1.0.0 is on Maven Central. See [Setup](#setup).
 
+| Calls | One call | Timeline | Insights |
+|---|---|---|---|
+| <img src="docs/screenshots/calls.png" width="200" alt="List of calls with status and total time"> | <img src="docs/screenshots/call-details.png" width="200" alt="One call split into DNS, connect, TLS, request and app code time"> | <img src="docs/screenshots/timeline.png" width="200" alt="Four calls of one screen as bars on a time axis"> | <img src="docs/screenshots/insights.png" width="200" alt="Where the time went, with hints"> |
+
 ## What you get
 
 - **Calls**: every call, newest first, with status, total time and whether the connection was new
