@@ -6,7 +6,7 @@ own code before and after).
 
 One line of code. Debug builds only: the release build gets a no-op with the same API.
 
-> Status: version 1, not yet on Maven Central. See [Setup](#setup).
+> Version 1.0.0 is on Maven Central. See [Setup](#setup).
 
 ## What you get
 
@@ -47,14 +47,6 @@ val client = OkHttpClient.Builder()
 
 That is all. There is nothing to add to `Application`, no permission and no manifest entry.
 Java: `HttpStopwatch.addTo(builder).build()`.
-
-Until the first release is on Maven Central, build it yourself:
-
-```bash
-./gradlew publishToMavenLocal
-```
-
-Then add `mavenLocal()` to your repositories and use version `1.0.0-SNAPSHOT`.
 
 Built and tested with OkHttp 4.12. minSdk 24.
 

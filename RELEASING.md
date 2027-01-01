@@ -31,6 +31,10 @@ A release on Maven Central is public and can never be removed or changed. The so
    gpg --export-secret-keys -o ~/.gnupg/secring.gpg
    ```
 
+   Also upload the public key at https://keys.openpgp.org/upload and confirm the email it sends.
+   A new key reaches only some of the Ubuntu key server's machines at first, and the portal then
+   fails the upload with "Could not find a public key by the key fingerprint".
+
 4. **Put both into `~/.gradle/gradle.properties`** on your machine. Never into this repository.
 
    ```properties
